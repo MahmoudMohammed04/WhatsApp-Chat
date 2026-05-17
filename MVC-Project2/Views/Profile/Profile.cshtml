@@ -1,0 +1,817 @@
+﻿@using MVC_Project2.ViewModels.Profile
+@{
+    ViewBag.Title = "Profile Overview";
+    Layout = "~/Views/Profile/_LayoutProfile.cshtml";
+    ViewBag.ActiveProfileMenu = "Overview";
+}
+
+@model OverViewModel
+
+@section PageStyles {
+    <style>
+        .about-text {
+            color: var(--text-secondary);
+            line-height: 1.8;
+            margin-bottom: 1.5rem;
+        }
+
+        .skills-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+        }
+
+        .skill-tag {
+            padding: 0.5rem 1rem;
+            background: rgba(99, 102, 241, 0.1);
+            border: 1px solid rgba(99, 102, 241, 0.2);
+            border-radius: 50px;
+            color: var(--primary);
+            font-size: 0.875rem;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+            .skill-tag:hover {
+                background: var(--primary);
+                color: white;
+                transform: translateY(-2px);
+            }
+
+            .skill-tag .remove-tag {
+                display: none;
+                font-size: 0.75rem;
+            }
+
+            .skill-tag:hover .remove-tag {
+                display: inline;
+            }
+
+        /* Portfolio Grid */
+        .portfolio-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+        }
+
+        .portfolio-item {
+            position: relative;
+            border-radius: 16px;
+            overflow: hidden;
+            aspect-ratio: 16/10;
+            cursor: pointer;
+        }
+
+            .portfolio-item img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                transition: transform 0.5s ease;
+            }
+
+        .portfolio-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to top, rgba(15, 23, 42, 0.95) 0%, transparent 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            padding: 1.5rem;
+            opacity: 0;
+            transition: all 0.3s ease;
+        }
+
+        .portfolio-item:hover img {
+            transform: scale(1.1);
+        }
+
+        .portfolio-item:hover .portfolio-overlay {
+            opacity: 1;
+        }
+
+        .portfolio-title {
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .portfolio-category {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+        }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            z-index: 2000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+            .modal-overlay.active {
+                display: flex;
+                opacity: 1;
+            }
+
+        .modal-container {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            border-radius: 24px;
+            width: 100%;
+            max-width: 600px;
+            max-height: 90vh;
+            overflow: hidden;
+            transform: scale(0.9) translateY(20px);
+            transition: transform 0.3s ease;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        .modal-overlay.active .modal-container {
+            transform: scale(1) translateY(0);
+        }
+
+        .modal-header {
+            padding: 1.5rem 2rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+            .modal-title i {
+                color: var(--primary);
+            }
+
+        .modal-close {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.05);
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+            .modal-close:hover {
+                background: rgba(239, 68, 68, 0.2);
+                color: #ef4444;
+                transform: rotate(90deg);
+            }
+
+        .modal-body {
+            padding: 2rem;
+            overflow-y: auto;
+            max-height: calc(90vh - 140px);
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            color: var(--text-primary);
+            font-size: 0.9rem;
+        }
+
+        .form-textarea {
+            width: 100%;
+            min-height: 150px;
+            padding: 1rem;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.95rem;
+            resize: vertical;
+            transition: all 0.3s ease;
+        }
+
+            .form-textarea:focus {
+                outline: none;
+                border-color: var(--primary);
+                box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+            }
+
+            .form-textarea::placeholder {
+                color: var(--text-muted);
+            }
+
+        /* Tag Search Styles */
+        .tag-search-container {
+            position: relative;
+            z-index: 100;
+        }
+
+        .tag-search-input {
+            width: 100%;
+            padding: 0.875rem 1rem;
+            padding-left: 2.5rem;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+
+            .tag-search-input:focus {
+                outline: none;
+                border-color: var(--primary);
+                box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+            }
+
+        .tag-search-icon {
+            position: absolute;
+            left: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+        }
+
+        .tag-dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            margin-top: 0.5rem;
+            background: rgba(30, 41, 59, 0.98);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            border-radius: 12px;
+            max-height: 250px;
+            overflow-y: auto;
+            z-index: 1000;
+            display: none;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+        }
+
+            .tag-dropdown.active {
+                display: block;
+                animation: slideDown 0.2s ease;
+            }
+
+        @@keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .tag-option {
+            padding: 0.75rem 1rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.02);
+        }
+
+            .tag-option:last-child {
+                border-bottom: none;
+            }
+
+            .tag-option:hover {
+                background: rgba(99, 102, 241, 0.15);
+                padding-left: 1.25rem;
+            }
+
+            .tag-option.selected {
+                background: rgba(99, 102, 241, 0.25);
+                color: var(--primary);
+            }
+
+        .tag-option-check {
+            margin-left: auto;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .tag-option.selected .tag-option-check {
+            opacity: 1;
+        }
+
+        .no-results {
+            padding: 2rem;
+            text-align: center;
+            color: var(--text-muted);
+        }
+
+            .no-results i {
+                font-size: 2rem;
+                margin-bottom: 0.5rem;
+                display: block;
+            }
+
+        /* Selected Tags Display */
+        .selected-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 1rem;
+            min-height: 40px;
+            padding: 0.5rem;
+            background: rgba(15, 23, 42, 0.3);
+            border-radius: 12px;
+            border: 1px dashed var(--border);
+        }
+
+            .selected-tags:empty::before {
+                content: 'No tags selected. Search above to add skills.';
+                color: var(--text-muted);
+                font-size: 0.875rem;
+                font-style: italic;
+            }
+
+        .selected-tag {
+            padding: 0.375rem 0.875rem;
+            background: var(--primary);
+            color: white;
+            border-radius: 50px;
+            font-size: 0.875rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            animation: popIn 0.3s ease;
+        }
+
+        @@keyframes popIn {
+            from {
+                transform: scale(0);
+                opacity: 0;
+            }
+
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .selected-tag .remove {
+            cursor: pointer;
+            opacity: 0.7;
+            transition: opacity 0.2s;
+        }
+
+            .selected-tag .remove:hover {
+                opacity: 1;
+            }
+
+        /* Modal Footer */
+        .modal-footer {
+            padding: 1.5rem 2rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            justify-content: flex-end;
+            gap: 1rem;
+        }
+
+        .btn-secondary {
+            padding: 0.75rem 1.5rem;
+            background: transparent;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--text-secondary);
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+            .btn-secondary:hover {
+                border-color: var(--text-primary);
+                color: var(--text-primary);
+                background: rgba(255, 255, 255, 0.05);
+            }
+
+        .btn-primary-modal {
+            padding: 0.75rem 1.5rem;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+            .btn-primary-modal:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 10px 30px rgba(99, 102, 241, 0.4);
+            }
+
+        @@media (max-width: 600px) {
+            .portfolio-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .modal-container {
+                max-height: 100vh;
+                border-radius: 0;
+            }
+
+            .modal-body {
+                max-height: calc(100vh - 140px);
+            }
+        }
+    </style>
+}
+
+<!-- About Section -->
+<div class="content-card fade-in delay-1">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="fas fa-user-circle"></i>
+            About Me
+        </h3>
+        <button class="btn-edit" onclick="openEditModal()">
+            <i class="fas fa-pen"></i>
+            Edit
+        </button>
+    </div>
+    <p class="about-text" id="displayAbout">
+        @Html.Raw(Model.AboutMe)
+    </p>
+    <div class="skills-container" id="displaySkills">
+        @foreach (var tag in Model.UserCategorys.Take(5))
+        {
+            <span class="skill-tag">@tag.Name</span>
+        }
+
+        @if (Model.UserCategorys.Count() > 5)
+        {
+            <span class="skill-tag">+@(Model.UserCategorys.Count() - 5) more</span>
+        }
+    </div>
+</div>
+
+<!-- Portfolio Section -->
+<div class="content-card fade-in delay-2">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="fas fa-folder-open"></i>
+            Featured Work
+        </h3>
+        <a href="@Url.Action("ProtfolioView", "Profile")" class="btn-edit">
+            <i class="fas fa-external-link-alt"></i>
+            View All
+        </a>
+    </div>
+    <div class="portfolio-grid">
+        @foreach (var project in Model.Projects)
+        {
+            <div class="portfolio-item">
+                <img src="@project.Image" alt="@project.Name">
+                <div class="portfolio-overlay">
+                    <div class="portfolio-title">@project.Name</div>
+                    @if (project.Category.Count > 0)
+                    {
+                        <div class="portfolio-category">@project.Category[0].Name</div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal">
+    <div class="modal-container">
+        <div class="modal-header">
+            <h3 class="modal-title">
+                <i class="fas fa-user-edit"></i>
+                Edit Profile
+            </h3>
+            <button class="modal-close" onclick="closeEditModal()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body">
+            <!-- About Text -->
+            <div class="form-group">
+                <label class="form-label">About Me</label>
+                <textarea class="form-textarea" id="modalAboutText" placeholder="Tell us about yourself..."></textarea>
+            </div>
+
+            <!-- Skills Search -->
+            <div class="form-group">
+                <label class="form-label">Skills & Expertise</label>
+                <div class="tag-search-container" id="tagsDropdownContainer">
+                    <i class="fas fa-search tag-search-icon"></i>
+                    <input type="text"
+                           class="tag-search-input"
+                           id="tagSearchInput"
+                           placeholder="Search for skills..."
+                           autocomplete="off">
+
+                    <!-- Dropdown Results -->
+                    <div class="tag-dropdown" id="tagDropdown">
+                        <!-- Options will be populated by JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Selected Tags -->
+                <div class="selected-tags" id="selectedTags">
+                    <!-- Selected tags appear here -->
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-secondary" onclick="closeEditModal()">Cancel</button>
+            <button class="btn-primary-modal" onclick="saveChanges()">
+                <i class="fas fa-save" style="margin-right: 0.5rem;"></i>
+                Save Changes
+            </button>
+        </div>
+    </div>
+</div>
+
+@section PageScripts {
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+
+    <script>
+        // Categories from database - using Id and Name properties
+        const availableCategories = @Html.Raw(Json.Serialize(ViewBag.Categories));
+
+        let selectedCategories = [];
+        let currentSearchTerm = '';
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            setupDropdown();
+        });
+
+        function setupDropdown() {
+            const container = document.getElementById('tagsDropdownContainer');
+            const input = document.getElementById('tagSearchInput');
+            const dropdown = document.getElementById('tagDropdown');
+
+            // Search input event
+            input.addEventListener('input', function(e) {
+                currentSearchTerm = e.target.value.trim().toLowerCase();
+                renderDropdown();
+            });
+
+            // Open dropdown on focus
+            input.addEventListener('focus', function() {
+                renderDropdown();
+            });
+
+            // Prevent dropdown from closing when clicking inside
+            dropdown.addEventListener('click', function(e) {
+                e.stopPropagation();
+            });
+
+            // Close dropdown when clicking outside
+            document.addEventListener('click', function(e) {
+                if (!container.contains(e.target)) {
+                    dropdown.classList.remove('active');
+                }
+            });
+        }
+
+        function renderDropdown() {
+            const dropdown = document.getElementById('tagDropdown');
+
+            // Filter categories based on search term and exclude already selected
+            let filtered = availableCategories.filter(cat =>
+                !selectedCategories.find(s => s.id === cat.id)
+            );
+
+            // Apply search filter if there's a search term
+            if (currentSearchTerm.length > 0) {
+                filtered = filtered.filter(cat =>
+                    cat.name.toLowerCase().includes(currentSearchTerm)
+                );
+            }
+
+            if (filtered.length === 0) {
+                dropdown.innerHTML = `
+                    <div class="no-results">
+                        <i class="fas fa-search"></i>
+                        <div>${currentSearchTerm ? 'No categories found matching "' + currentSearchTerm + '"' : 'No more categories available'}</div>
+                    </div>
+                `;
+            } else {
+                dropdown.innerHTML = filtered.map(cat => `
+                    <div class="tag-option" onclick="selectCategory(${cat.id}, '${escapeJsString(cat.name)}')">
+                        <i class="fas fa-tag" style="color: var(--text-muted);"></i>
+                        <span style="flex: 1;">${highlightMatch(cat.name)}</span>
+                        <i class="fas fa-plus" style="color: var(--primary);"></i>
+                    </div>
+                `).join('');
+            }
+
+            dropdown.classList.add('active');
+        }
+
+        function highlightMatch(text) {
+            if (!currentSearchTerm) return text;
+            const regex = new RegExp(`(${currentSearchTerm})`, 'gi');
+            return text.replace(regex, '<span style="color: var(--primary); font-weight: 600;">$1</span>');
+        }
+
+        function escapeJsString(str) {
+            return str.replace(/'/g, "\\'").replace(/"/g, '\\"');
+        }
+
+        function selectCategory(id, name) {
+            // Check if already selected
+            if (!selectedCategories.find(c => c.id === id)) {
+                selectedCategories.push({ id: id, name: name });
+                renderSelectedTags();
+
+                // Clear search and re-render dropdown
+                currentSearchTerm = '';
+                document.getElementById('tagSearchInput').value = '';
+                renderDropdown();
+            }
+        }
+
+        function removeCategory(id) {
+            selectedCategories = selectedCategories.filter(c => c.id !== id);
+            renderSelectedTags();
+            renderDropdown();
+        }
+
+        function renderSelectedTags() {
+            const container = document.getElementById('selectedTags');
+
+            if (selectedCategories.length === 0) {
+                container.innerHTML = '';
+            } else {
+                container.innerHTML = selectedCategories.map(cat => `
+                    <span class="selected-tag">
+                        ${cat.name}
+                        <i class="fas fa-times remove" onclick="removeCategory(${cat.id})"></i>
+                    </span>
+                `).join('');
+            }
+        }
+
+        function openEditModal() {
+            const modal = document.getElementById('editModal');
+
+            // Set current about text
+            const aboutText = document.getElementById('displayAbout').innerText;
+            document.getElementById('modalAboutText').value = aboutText.trim();
+
+            // Parse existing categories from display
+            const existingTags = Array.from(document.querySelectorAll('#displaySkills .skill-tag'))
+                .map(tag => tag.textContent.trim())
+                .filter(name => !name.includes('+') && !name.includes('more'));
+
+            // Match with available categories
+            selectedCategories = availableCategories.filter(cat =>
+                existingTags.some(tag => tag.toLowerCase() === cat.name.toLowerCase())
+            );
+
+            renderSelectedTags();
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeEditModal() {
+            const modal = document.getElementById('editModal');
+            modal.classList.remove('active');
+            document.body.style.overflow = '';
+
+            // Reset
+            selectedCategories = [];
+            currentSearchTerm = '';
+            document.getElementById('tagSearchInput').value = '';
+            document.getElementById('tagDropdown').classList.remove('active');
+        }
+
+        function saveChanges() {
+            const aboutText = document.getElementById('modalAboutText').value;
+            const skillsContainer = document.getElementById('displaySkills');
+
+            // Update about text
+            document.getElementById('displayAbout').innerText = aboutText;
+
+            // Update skills display
+            if (selectedCategories.length > 0) {
+                let tagsHtml = selectedCategories.slice(0, 5).map(cat =>
+                    `<span class="skill-tag">${cat.name}</span>`
+                ).join('');
+
+                if (selectedCategories.length > 5) {
+                    tagsHtml += `<span class="skill-tag">+${selectedCategories.length - 5} more</span>`;
+                }
+
+                skillsContainer.innerHTML = tagsHtml;
+            } else {
+                skillsContainer.innerHTML = '';
+            }
+
+            // Prepare data for AJAX call
+            const data = {
+                aboutMe: aboutText,
+                categoryIds: selectedCategories.map(c => c.id)
+            };
+
+            console.log('Saving:', data);
+
+            // Here you would make AJAX call to save
+            // $.ajax({
+            //     url: '@Url.Action("UpdateProfile", "Profile")',
+            //     type: 'POST',
+            //     data: JSON.stringify(data),
+            //     contentType: 'application/json',
+            //     success: function() {
+            //         showNotification('Profile updated successfully!');
+            //     }
+            // });
+
+            fetch('@Url.Action("UpdateProfile","Profile")',{
+                method:'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    
+                },
+                body: JSON.stringify(data)
+            })
+            .then(res => {
+                if (res.ok) return res.json();
+                throw new Error('Failed to save profile');
+            })
+            .then(resp => {
+                closeEditModal();
+                showNotification('Profile updated successfully!');
+            })
+            .catch(err => {
+                console.error(err);
+                showNotification('Error updating profile');
+            });
+
+            closeEditModal();
+            showNotification('Profile updated successfully!');
+        }
+
+        function showNotification(message) {
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                top: 100px;
+                right: 20px;
+                background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+                color: white;
+                padding: 1rem 1.5rem;
+                border-radius: 12px;
+                box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+                z-index: 3000;
+                animation: slideInRight 0.3s ease;
+                font-weight: 500;
+            `;
+            notification.innerHTML = `<i class="fas fa-check-circle" style="margin-right: 0.5rem;"></i>${message}`;
+            document.body.appendChild(notification);
+
+            setTimeout(() => {
+                notification.style.animation = 'slideOutRight 0.3s ease forwards';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+
+        // Close modal on escape key
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeEditModal();
+            }
+        });
+    </script>
+}

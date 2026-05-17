@@ -1,0 +1,1618 @@
+﻿@using MVC_Project2.ViewModels.Profile
+@{
+    ViewBag.Title = "Settings";
+    Layout = "~/Views/Profile/_LayoutProfile.cshtml";
+    ViewBag.ActiveProfileMenu = "Settings";
+}
+
+@model SettingViewModel
+
+@section PageStyles {
+    <style>
+        /* Settings Container */
+        .settings-container {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .settings-section {
+            background: rgba(30, 41, 59, 0.6);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 24px;
+            padding: 2rem;
+            transition: all 0.3s ease;
+            position: relative;
+            z-index: 1;
+        }
+
+            .settings-section:hover {
+                border-color: rgba(99, 102, 241, 0.2);
+            }
+
+        .section-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .section-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: rgba(99, 102, 241, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--primary);
+        }
+
+        .section-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        .section-subtitle {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            margin-top: 0.25rem;
+        }
+
+        /* Avatar Upload Section */
+        .avatar-upload-container {
+            display: flex;
+            align-items: center;
+            gap: 2rem;
+            flex-wrap: wrap;
+        }
+
+        .avatar-preview {
+            position: relative;
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            overflow: hidden;
+            border: 4px solid var(--bg-card);
+            box-shadow: 0 0 0 4px var(--primary);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+            .avatar-preview:hover {
+                transform: scale(1.05);
+                box-shadow: 0 0 0 6px var(--primary), 0 10px 30px rgba(99, 102, 241, 0.3);
+            }
+
+            .avatar-preview img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+            }
+
+        .avatar-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .avatar-preview:hover .avatar-overlay {
+            opacity: 1;
+        }
+
+        .avatar-overlay i {
+            font-size: 2rem;
+            color: white;
+        }
+
+        .avatar-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .avatar-hint {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            max-width: 300px;
+        }
+
+        /* CV Upload Section */
+        .cv-upload-container {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .cv-current {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 1rem;
+            background: rgba(15, 23, 42, 0.4);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+
+            .cv-current:hover {
+                border-color: rgba(99, 102, 241, 0.3);
+            }
+
+        .cv-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .cv-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: rgba(239, 68, 68, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ef4444;
+            font-size: 1.5rem;
+        }
+
+        .cv-details h4 {
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .cv-details p {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+        }
+
+        .cv-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .btn-icon-action {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--text-secondary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+            .btn-icon-action:hover {
+                background: rgba(99, 102, 241, 0.1);
+                border-color: var(--primary);
+                color: var(--primary);
+            }
+
+            .btn-icon-action.delete:hover {
+                background: rgba(239, 68, 68, 0.1);
+                border-color: #ef4444;
+                color: #ef4444;
+            }
+
+        .cv-upload-area {
+            border: 2px dashed var(--border);
+            border-radius: 12px;
+            padding: 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(15, 23, 42, 0.3);
+        }
+
+            .cv-upload-area:hover {
+                border-color: var(--primary);
+                background: rgba(99, 102, 241, 0.05);
+            }
+
+            .cv-upload-area.dragover {
+                border-color: var(--primary);
+                background: rgba(99, 102, 241, 0.1);
+            }
+
+        .cv-upload-icon {
+            font-size: 2rem;
+            color: var(--primary);
+            margin-bottom: 0.75rem;
+        }
+
+        .cv-upload-text {
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+        }
+
+        .cv-upload-hint {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+        }
+
+        .cv-file-input {
+            display: none;
+        }
+
+        /* Form Styles */
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.5rem;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+            .form-group.full-width {
+                grid-column: 1 / -1;
+            }
+
+        .form-label {
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+            .form-label .required {
+                color: var(--danger);
+            }
+
+        .form-input {
+            padding: 0.875rem 1rem;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+            font-family: inherit;
+        }
+
+            .form-input:focus {
+                outline: none;
+                border-color: var(--primary);
+                box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+            }
+
+            .form-input::placeholder {
+                color: var(--text-muted);
+            }
+
+            .form-input:disabled {
+                opacity: 0.6;
+                cursor: not-allowed;
+            }
+
+        /* Searchable Dropdown - Fixed z-index */
+        .search-dropdown-container {
+            position: relative;
+            z-index: 100;
+        }
+
+        .search-dropdown-input {
+            width: 100%;
+            padding: 0.875rem 1rem;
+            padding-right: 2.5rem;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+            .search-dropdown-input:focus {
+                outline: none;
+                border-color: var(--primary);
+                box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+            }
+
+        .search-dropdown-arrow {
+            position: absolute;
+            right: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            transition: transform 0.3s ease;
+            pointer-events: none;
+        }
+
+        .search-dropdown-container.active .search-dropdown-arrow {
+            transform: translateY(-50%) rotate(180deg);
+        }
+
+        .search-dropdown-menu {
+            /* position: absolute; */
+            top: 100%;
+            left: 0;
+            right: 0;
+            margin-top: 0.5rem;
+            background: rgba(30, 41, 59, 0.98);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            border-radius: 12px;
+            max-height: 300px;
+            overflow: hidden;
+            z-index: 1000;
+            display: none;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .search-dropdown-container.active .search-dropdown-menu {
+            display: block;
+            animation: slideDown 0.2s ease;
+        }
+
+        .dropdown-search-box {
+            padding: 0.75rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .dropdown-search-input {
+            width: 100%;
+            padding: 0.5rem 0.75rem;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 0.875rem;
+        }
+
+            .dropdown-search-input:focus {
+                outline: none;
+                border-color: var(--primary);
+            }
+
+        .dropdown-options {
+            max-height: 220px;
+            overflow-y: auto;
+        }
+
+        .dropdown-option {
+            padding: 0.75rem 1rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.02);
+        }
+
+            .dropdown-option:last-child {
+                border-bottom: none;
+            }
+
+            .dropdown-option:hover {
+                background: rgba(99, 102, 241, 0.15);
+                padding-left: 1.25rem;
+            }
+
+            .dropdown-option.selected {
+                background: rgba(99, 102, 241, 0.25);
+                color: var(--primary);
+            }
+
+            .dropdown-option i {
+                color: var(--text-muted);
+                font-size: 0.875rem;
+            }
+
+        .dropdown-no-results {
+            padding: 2rem;
+            text-align: center;
+            color: var(--text-muted);
+        }
+
+        /* Password Section */
+        .password-requirements {
+            margin-top: 0.75rem;
+            padding: 1rem;
+            background: rgba(15, 23, 42, 0.4);
+            border-radius: 8px;
+            font-size: 0.875rem;
+        }
+
+        .password-requirements-title {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-secondary);
+        }
+
+        .requirement-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 0.25rem;
+            color: var(--text-muted);
+            transition: all 0.3s ease;
+        }
+
+            .requirement-item.met {
+                color: var(--success);
+            }
+
+            .requirement-item i {
+                font-size: 0.75rem;
+            }
+
+        /* Toggle Password Visibility */
+        .password-input-wrapper {
+            position: relative;
+        }
+
+        .toggle-password {
+            position: absolute;
+            right: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 0.25rem;
+            transition: color 0.3s ease;
+        }
+
+            .toggle-password:hover {
+                color: var(--text-primary);
+            }
+
+        /* Danger Zone */
+        .danger-zone {
+            border-color: rgba(239, 68, 68, 0.3);
+            background: rgba(239, 68, 68, 0.05);
+        }
+
+            .danger-zone .section-icon {
+                background: rgba(239, 68, 68, 0.1);
+                color: #ef4444;
+            }
+
+        .danger-content {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .danger-text h4 {
+            color: #ef4444;
+            margin-bottom: 0.5rem;
+        }
+
+        .danger-text p {
+            color: var(--text-muted);
+            font-size: 0.875rem;
+            max-width: 400px;
+        }
+
+        .btn-danger {
+            padding: 0.75rem 1.5rem;
+            background: transparent;
+            border: 2px solid #ef4444;
+            border-radius: 10px;
+            color: #ef4444;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+            .btn-danger:hover {
+                background: #ef4444;
+                color: white;
+                transform: translateY(-2px);
+                box-shadow: 0 10px 30px rgba(239, 68, 68, 0.3);
+            }
+
+        /* Save Button */
+        .form-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 1rem;
+            margin-top: 1.5rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .btn-secondary {
+            padding: 0.875rem 1.5rem;
+            background: transparent;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--text-secondary);
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+            .btn-secondary:hover {
+                border-color: var(--text-primary);
+                color: var(--text-primary);
+                background: rgba(255, 255, 255, 0.05);
+            }
+
+        .btn-primary {
+            padding: 0.875rem 2rem;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+            .btn-primary:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 10px 30px rgba(99, 102, 241, 0.4);
+            }
+
+            .btn-primary:disabled {
+                opacity: 0.6;
+                cursor: not-allowed;
+                transform: none;
+            }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            z-index: 2000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+            .modal-overlay.active {
+                display: flex;
+                opacity: 1;
+            }
+
+        .modal-container {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            border-radius: 24px;
+            width: 100%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow: hidden;
+            transform: scale(0.9) translateY(20px);
+            transition: transform 0.3s ease;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        .modal-overlay.active .modal-container {
+            transform: scale(1) translateY(0);
+        }
+
+        .modal-header {
+            padding: 1.5rem 2rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+
+        .modal-close {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.05);
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+            .modal-close:hover {
+                background: rgba(239, 68, 68, 0.2);
+                color: #ef4444;
+                transform: rotate(90deg);
+            }
+
+        .modal-body {
+            padding: 2rem;
+        }
+
+        .upload-area {
+            border: 2px dashed var(--border);
+            border-radius: 16px;
+            padding: 3rem 2rem;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            background: rgba(15, 23, 42, 0.3);
+        }
+
+            .upload-area:hover {
+                border-color: var(--primary);
+                background: rgba(99, 102, 241, 0.05);
+            }
+
+            .upload-area.dragover {
+                border-color: var(--primary);
+                background: rgba(99, 102, 241, 0.1);
+            }
+
+        .upload-icon {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: rgba(99, 102, 241, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1.5rem;
+            color: var(--primary);
+            font-size: 2rem;
+        }
+
+        .upload-text {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .upload-hint {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .image-preview-modal {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            object-fit: cover;
+            margin: 0 auto 1.5rem;
+            border: 4px solid var(--primary);
+            display: none;
+        }
+
+            .image-preview-modal.active {
+                display: block;
+            }
+
+        /* Delete Account Modal */
+        .delete-confirm-input {
+            margin-top: 1rem;
+        }
+
+        .delete-warning {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            display: flex;
+            gap: 1rem;
+            align-items: flex-start;
+        }
+
+            .delete-warning i {
+                color: #ef4444;
+                font-size: 1.25rem;
+                margin-top: 0.125rem;
+            }
+
+        .delete-warning-text {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        /* Loading State */
+        .btn-primary .spinner {
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            display: inline-block;
+            margin-right: 0.5rem;
+            vertical-align: middle;
+        }
+
+        @@keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Responsive */
+        @@media (max-width: 768px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .avatar-upload-container {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .danger-content {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .cv-current {
+                flex-direction: column;
+                gap: 1rem;
+                text-align: center;
+            }
+
+            .cv-info {
+                flex-direction: column;
+            }
+        }
+
+        /* Animations */
+        @@keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.6s ease-out forwards;
+            opacity: 0;
+        }
+
+        @@keyframes fadeIn {
+            to {
+                opacity: 1;
+            }
+        }
+
+        .delay-1 {
+            animation-delay: 0.1s;
+        }
+
+        .delay-2 {
+            animation-delay: 0.2s;
+        }
+
+        .delay-3 {
+            animation-delay: 0.3s;
+        }
+    </style>
+}
+
+<div class="settings-container">
+    <!-- Avatar Section -->
+    <div class="settings-section fade-in">
+        <div class="section-header">
+            <div class="section-icon">
+                <i class="fas fa-camera"></i>
+            </div>
+            <div>
+                <div class="section-title">Profile Picture</div>
+                <div class="section-subtitle">Update your avatar</div>
+            </div>
+        </div>
+
+        <div class="avatar-upload-container">
+            <div class="avatar-preview" onclick="openAvatarModal()">
+                <img src="@Model.Avatar" alt="Current Avatar" id="currentAvatar">
+                <div class="avatar-overlay">
+                    <i class="fas fa-camera"></i>
+                </div>
+            </div>
+            <div class="avatar-actions">
+                <button class="btn-primary" onclick="openAvatarModal()" style="width: auto;">
+                    <i class="fas fa-upload" style="margin-right: 0.5rem;"></i>
+                    Upload New Photo
+                </button>
+                <p class="avatar-hint">
+                    Recommended: Square image, at least 400x400px.
+                    JPG, PNG or GIF. Max 5MB.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- CV/Resume Upload Section -->
+    <div class="settings-section fade-in delay-1">
+        <div class="section-header">
+            <div class="section-icon" style="background: rgba(239, 68, 68, 0.1); color: #ef4444;">
+                <i class="fas fa-file-pdf"></i>
+            </div>
+            <div>
+                <div class="section-title">Resume / CV</div>
+                <div class="section-subtitle">Upload your PDF resume</div>
+            </div>
+        </div>
+
+        <div class="cv-upload-container">
+            <!-- Current CV Display -->
+            <div class="cv-current" id="cvCurrent" style="@(Model.CvFileName != null ? "display: flex;" : "display: none;")">
+                <div class="cv-info">
+                    <div class="cv-icon">
+                        <i class="fas fa-file-pdf"></i>
+                    </div>
+                    <div class="cv-details">
+                        <h4 id="cvFilename">@(Model.CvFileName ?? "My_Resume.pdf")</h4>
+                        <p id="cvFilesize">@(Model.CvFileSize ?? "2.4 MB") • @(Model.CvUploadDate ?? "Uploaded recently")</p>
+                    </div>
+                </div>
+                <div class="cv-actions">
+                    <button class="btn-icon-action" onclick="viewCV()" title="View">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                    <button class="btn-icon-action" onclick="downloadCV()" title="Download">
+                        <i class="fas fa-download"></i>
+                    </button>
+                    <button class="btn-icon-action delete" onclick="removeCV()" title="Remove">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Upload Area -->
+            <div class="cv-upload-area" id="cvUploadArea" onclick="document.getElementById('cvFileInput').click()" style="@(Model.CvFileName != null ? "display: none;" : "display: block;")">
+                <div class="cv-upload-icon">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                </div>
+                <div class="cv-upload-text">Click to upload or drag and drop</div>
+                <div class="cv-upload-hint">PDF format only (max. 10MB)</div>
+            </div>
+            <input type="file" id="cvFileInput" class="cv-file-input" accept=".pdf" onchange="handleCVSelect(event)">
+        </div>
+    </div>
+
+    <!-- Profile Information -->
+    <div class="settings-section fade-in delay-2">
+        <div class="section-header">
+            <div class="section-icon">
+                <i class="fas fa-user"></i>
+            </div>
+            <div>
+                <div class="section-title">Profile Information</div>
+                <div class="section-subtitle">Update your personal details</div>
+            </div>
+        </div>
+
+        <form id="profileForm" class="form-grid">
+            <div class="form-group">
+                <label class="form-label">Username</label>
+                <input type="text" class="form-input" id="username" value="@Model.UserName" placeholder="Enter username">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Email Address</label>
+                <input type="email" class="form-input" id="email" value="@Model.Email" placeholder="Enter email">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Job Title</label>
+                <input type="text" class="form-input" id="jobTitle" value="@Model.JobTitle" placeholder="Enter job title">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Location</label>
+                <div class="search-dropdown-container" id="locationDropdown">
+                    <input type="text" class="search-dropdown-input" id="locationInput" readonly placeholder="Select location">
+                    <i class="fas fa-chevron-down search-dropdown-arrow"></i>
+                    <div class="search-dropdown-menu">
+                        <div class="dropdown-search-box">
+                            <input type="text" class="dropdown-search-input" placeholder="Search city..." id="locationSearch">
+                        </div>
+                        <div class="dropdown-options" id="locationOptions">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Change Password -->
+    <div class="settings-section fade-in delay-3">
+        <div class="section-header">
+            <div class="section-icon">
+                <i class="fas fa-lock"></i>
+            </div>
+            <div>
+                <div class="section-title">Security</div>
+                <div class="section-subtitle">Change your password</div>
+            </div>
+        </div>
+
+        <form id="passwordForm" class="form-grid">
+            <div class="form-group full-width">
+                <label class="form-label">Current Password <span class="required">*</span></label>
+                <div class="password-input-wrapper">
+                    <input type="password" class="form-input" id="currentPassword" placeholder="Enter current password">
+                    <button type="button" class="toggle-password" onclick="togglePassword('currentPassword')">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">New Password <span class="required">*</span></label>
+                <div class="password-input-wrapper">
+                    <input type="password" class="form-input" id="newPassword" placeholder="Enter new password" oninput="checkPasswordStrength()">
+                    <button type="button" class="toggle-password" onclick="togglePassword('newPassword')">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Confirm New Password <span class="required">*</span></label>
+                <div class="password-input-wrapper">
+                    <input type="password" class="form-input" id="confirmPassword" placeholder="Confirm new password">
+                    <button type="button" class="toggle-password" onclick="togglePassword('confirmPassword')">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="form-group full-width">
+                <div class="password-requirements">
+                    <div class="password-requirements-title">Password Requirements:</div>
+                    <div class="requirement-item" id="req-length">
+                        <i class="fas fa-circle"></i>
+                        <span>At least 8 characters</span>
+                    </div>
+                    <div class="requirement-item" id="req-uppercase">
+                        <i class="fas fa-circle"></i>
+                        <span>One uppercase letter</span>
+                    </div>
+                    <div class="requirement-item" id="req-lowercase">
+                        <i class="fas fa-circle"></i>
+                        <span>One lowercase letter</span>
+                    </div>
+                    <div class="requirement-item" id="req-number">
+                        <i class="fas fa-circle"></i>
+                        <span>One number</span>
+                    </div>
+                    <div class="requirement-item" id="req-special">
+                        <i class="fas fa-circle"></i>
+                        <span>One special character (!@@#$%^&*)</span>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Save Button -->
+    <div class="form-actions fade-in delay-3">
+        <button type="button" class="btn-secondary" onclick="resetForm()">Reset Changes</button>
+        <button type="button" class="btn-primary" id="saveSettingsBtn" onclick="saveSettings()">
+            <i class="fas fa-save" style="margin-right: 0.5rem;"></i>
+            Save All Changes
+        </button>
+    </div>
+
+    <!-- Danger Zone - Delete Account -->
+    <div class="settings-section danger-zone fade-in delay-3">
+        <div class="section-header">
+            <div class="section-icon">
+                <i class="fas fa-exclamation-triangle"></i>
+            </div>
+            <div>
+                <div class="section-title">Danger Zone</div>
+                <div class="section-subtitle">Irreversible actions</div>
+            </div>
+        </div>
+
+        <div class="danger-content">
+            <div class="danger-text">
+                <h4>Delete Account</h4>
+                <p>Once you delete your account, there is no going back. All your data, applications, and connections will be permanently removed.</p>
+            </div>
+            <button class="btn-danger" onclick="openDeleteModal()">
+                <i class="fas fa-trash-alt" style="margin-right: 0.5rem;"></i>
+                Delete Account
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Avatar Upload Modal -->
+<div class="modal-overlay" id="avatarModal">
+    <div class="modal-container">
+        <div class="modal-header">
+            <h3 class="modal-title">Upload Profile Picture</h3>
+            <button class="modal-close" onclick="closeAvatarModal()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body">
+            <img id="avatarPreview" class="image-preview-modal" alt="Preview">
+            <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+                <div class="upload-icon">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                </div>
+                <div class="upload-text">Click to upload or drag and drop</div>
+                <div class="upload-hint">SVG, PNG, JPG or GIF (max. 5MB)</div>
+            </div>
+            <input type="file" id="fileInput" class="file-input" accept="image/*" onchange="handleFileSelect(event)">
+
+            <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
+                <button class="btn-secondary" style="flex: 1;" onclick="closeAvatarModal()">Cancel</button>
+                <button class="btn-primary" style="flex: 1;" id="saveAvatarBtn" onclick="saveAvatar()" disabled>
+                    Save Photo
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Account Modal -->
+<div class="modal-overlay" id="deleteModal">
+    <div class="modal-container">
+        <div class="modal-header">
+            <h3 class="modal-title" style="color: #ef4444;">
+                <i class="fas fa-exclamation-triangle" style="margin-right: 0.5rem;"></i>
+                Delete Account
+            </h3>
+            <button class="modal-close" onclick="closeDeleteModal()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body">
+            <div class="delete-warning">
+                <i class="fas fa-exclamation-circle"></i>
+                <div class="delete-warning-text">
+                    <strong>Warning:</strong> This action cannot be undone. This will permanently delete your account, remove all your data from our servers, and cancel any active applications.
+                </div>
+            </div>
+
+            <p style="margin-bottom: 1rem;">Please type <strong>DELETE</strong> to confirm:</p>
+            <input type="text" class="form-input delete-confirm-input" id="deleteConfirm" placeholder="Type DELETE here..." oninput="checkDeleteConfirm()">
+
+            <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
+                <button class="btn-secondary" style="flex: 1;" onclick="closeDeleteModal()">Cancel</button>
+                <button class="btn-danger" style="flex: 1;" id="confirmDeleteBtn" onclick="deleteAccount()" disabled>
+                    <i class="fas fa-trash-alt" style="margin-right: 0.5rem;"></i>
+                    Delete Permanently
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section PageScripts {
+    <script>
+        // Locations from database via ViewBag - contains Id and Name
+        const availableLocations = @Html.Raw(Json.Serialize(ViewBag.Locations));
+
+        // Track selected location ID
+        let selectedLocationId = null;
+        let selectedLocationName = "@Model.Location";
+
+        let avatarFile = null;
+        let cvFile = null;
+        let isSaving = false;
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            // Find initial location ID from available locations based on current location name
+            const currentLoc = availableLocations.find(l => l.name === selectedLocationName);
+            if (currentLoc) {
+                selectedLocationId = currentLoc.id;
+            } else if (availableLocations.length > 0) {
+                // Fallback to first location if current not found
+                selectedLocationId = availableLocations[0].id;
+                selectedLocationName = availableLocations[0].name;
+            }
+
+            document.getElementById('locationInput').value = selectedLocationName;
+            setupLocationDropdown();
+            setupDragAndDrop();
+            setupCVDragAndDrop();
+        });
+
+        // Location Dropdown - Uses Id/Name from ViewBag.Locations
+        function setupLocationDropdown() {
+            const container = document.getElementById('locationDropdown');
+            const input = document.getElementById('locationInput');
+            const search = document.getElementById('locationSearch');
+
+            input.addEventListener('click', (e) => {
+                e.stopPropagation();
+                document.querySelectorAll('.search-dropdown-container').forEach(el => {
+                    if (el !== container) el.classList.remove('active');
+                });
+                container.classList.toggle('active');
+                if (container.classList.contains('active')) {
+                    setTimeout(() => search.focus(), 100);
+                    renderLocations(availableLocations);
+                }
+            });
+
+            search.addEventListener('input', (e) => {
+                const term = e.target.value.toLowerCase();
+                const filtered = availableLocations.filter(l =>
+                    l.name.toLowerCase().includes(term)
+                );
+                renderLocations(filtered);
+            });
+
+            container.querySelector('.search-dropdown-menu').addEventListener('click', (e) => {
+                e.stopPropagation();
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!container.contains(e.target)) {
+                    container.classList.remove('active');
+                }
+            });
+        }
+
+        function renderLocations(locs) {
+            const container = document.getElementById('locationOptions');
+
+            if (locs.length === 0) {
+                container.innerHTML = '<div class="dropdown-no-results"><i class="fas fa-search"></i><div>No locations found</div></div>';
+                return;
+            }
+
+            container.innerHTML = locs.map(loc => `
+                <div class="dropdown-option ${loc.id === selectedLocationId ? 'selected' : ''}"
+                     onclick="selectLocation(${loc.id}, '${escapeJsString(loc.name)}')">
+                    <i class="fas fa-map-marker-alt"></i>
+                    <span>${highlightMatch(loc.name)}</span>
+                    ${loc.id === selectedLocationId ? '<i class="fas fa-check" style="margin-left: auto;"></i>' : ''}
+                </div>
+            `).join('');
+        }
+
+        function selectLocation(id, name) {
+            selectedLocationId = id;
+            selectedLocationName = name;
+            document.getElementById('locationInput').value = name;
+            document.getElementById('locationDropdown').classList.remove('active');
+        }
+
+        function highlightMatch(text) {
+            const searchTerm = document.getElementById('locationSearch').value.trim().toLowerCase();
+            if (!searchTerm) return text;
+            const regex = new RegExp(`(${searchTerm})`, 'gi');
+            return text.replace(regex, '<span style="color: var(--primary); font-weight: 600;">$1</span>');
+        }
+
+        function escapeJsString(str) {
+            return str.replace(/'/g, "\\'").replace(/"/g, '\\"');
+        }
+
+        // CV Upload Functions
+        function setupCVDragAndDrop() {
+            const uploadArea = document.getElementById('cvUploadArea');
+
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                uploadArea.addEventListener(eventName, preventDefaults, false);
+            });
+
+            function preventDefaults(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                uploadArea.addEventListener(eventName, () => {
+                    uploadArea.classList.add('dragover');
+                });
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                uploadArea.addEventListener(eventName, () => {
+                    uploadArea.classList.remove('dragover');
+                });
+            });
+
+            uploadArea.addEventListener('drop', (e) => {
+                const dt = e.dataTransfer;
+                const files = dt.files;
+                if (files.length) processCVFile(files[0]);
+            });
+        }
+
+        function handleCVSelect(event) {
+            const file = event.target.files[0];
+            if (file) processCVFile(file);
+        }
+
+        function processCVFile(file) {
+            if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+                alert('Please upload a PDF file only');
+                return;
+            }
+
+            if (file.size > 10 * 1024 * 1024) {
+                alert('File size must be less than 10MB');
+                return;
+            }
+
+            cvFile = file;
+            const fileData = {
+                name: file.name,
+                size: file.size,
+                date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+            };
+
+            showCVFile(fileData);
+            showNotification('Resume ready to upload');
+        }
+
+        function showCVFile(fileData) {
+            document.getElementById('cvFilename').textContent = fileData.name;
+            document.getElementById('cvFilesize').textContent = formatFileSize(fileData.size) + ' • ' + fileData.date;
+            document.getElementById('cvCurrent').style.display = 'flex';
+            document.getElementById('cvUploadArea').style.display = 'none';
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        function viewCV() {
+            alert('Viewing CV...');
+        }
+
+        function downloadCV() {
+            alert('Downloading CV...');
+        }
+
+        function removeCV() {
+            if (confirm('Are you sure you want to remove your resume?')) {
+                cvFile = null;
+                document.getElementById('cvCurrent').style.display = 'none';
+                document.getElementById('cvUploadArea').style.display = 'block';
+                document.getElementById('cvFileInput').value = '';
+                showNotification('Resume removed');
+            }
+        }
+
+        // Avatar Modal Functions
+        function openAvatarModal() {
+            document.getElementById('avatarModal').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeAvatarModal() {
+            document.getElementById('avatarModal').classList.remove('active');
+            document.body.style.overflow = '';
+            // Don't reset avatarFile here - keep it if user already selected one
+            // Only reset the UI state
+            document.getElementById('avatarPreview').classList.remove('active');
+            document.getElementById('uploadArea').style.display = 'block';
+            document.getElementById('saveAvatarBtn').disabled = true;
+            document.getElementById('fileInput').value = '';
+        }
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) processFile(file);
+        }
+
+        function setupDragAndDrop() {
+            const uploadArea = document.getElementById('uploadArea');
+
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                uploadArea.addEventListener(eventName, preventDefaults, false);
+            });
+
+            function preventDefaults(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                uploadArea.addEventListener(eventName, () => {
+                    uploadArea.classList.add('dragover');
+                });
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                uploadArea.addEventListener(eventName, () => {
+                    uploadArea.classList.remove('dragover');
+                });
+            });
+
+            uploadArea.addEventListener('drop', (e) => {
+                const dt = e.dataTransfer;
+                const files = dt.files;
+                if (files.length) processFile(files[0]);
+            });
+        }
+
+        function processFile(file) {
+            if (!file.type.startsWith('image/')) {
+                alert('Please upload an image file');
+                return;
+            }
+
+            if (file.size > 5 * 1024 * 1024) {
+                alert('File size must be less than 5MB');
+                return;
+            }
+
+            // Store the file in the global avatarFile variable
+            avatarFile = file;
+
+            const reader = new FileReader();
+
+            reader.onload = (e) => {
+                const preview = document.getElementById('avatarPreview');
+                preview.src = e.target.result;
+                preview.classList.add('active');
+                document.getElementById('uploadArea').style.display = 'none';
+                document.getElementById('saveAvatarBtn').disabled = false;
+            };
+
+            reader.readAsDataURL(file);
+        }
+
+        // THIS IS THE MISSING FUNCTION - Now properly implemented
+        function saveAvatar() {
+            if (!avatarFile) {
+                alert('Please select an image first');
+                return;
+            }
+
+            // Update the main avatar preview immediately
+            const currentAvatar = document.getElementById('currentAvatar');
+            currentAvatar.src = document.getElementById('avatarPreview').src;
+
+            // Close the modal
+            closeAvatarModal();
+
+            // Show notification that avatar is ready to be saved
+            showNotification('Avatar selected. Click "Save All Changes" to upload.');
+        }
+
+        // Password Toggle
+        function togglePassword(fieldId) {
+            const field = document.getElementById(fieldId);
+            const type = field.type === 'password' ? 'text' : 'password';
+            field.type = type;
+            const btn = field.nextElementSibling;
+            btn.innerHTML = type === 'password' ? '<i class="fas fa-eye"></i>' : '<i class="fas fa-eye-slash"></i>';
+        }
+
+        // Password Strength
+        function checkPasswordStrength() {
+            const password = document.getElementById('newPassword').value;
+            const requirements = {
+                'req-length': password.length >= 8,
+                'req-uppercase': /[A-Z]/.test(password),
+                'req-lowercase': /[a-z]/.test(password),
+                'req-number': /[0-9]/.test(password),
+                'req-special': /[!@@#$%^&*(),.?":{}|<>]/.test(password)
+            };
+
+            for (const [id, met] of Object.entries(requirements)) {
+                const el = document.getElementById(id);
+                if (met) {
+                    el.classList.add('met');
+                    el.querySelector('i').className = 'fas fa-check-circle';
+                } else {
+                    el.classList.remove('met');
+                    el.querySelector('i').className = 'fas fa-circle';
+                }
+            }
+        }
+
+        // Delete Account
+        function openDeleteModal() {
+            document.getElementById('deleteModal').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeDeleteModal() {
+            document.getElementById('deleteModal').classList.remove('active');
+            document.body.style.overflow = '';
+            document.getElementById('deleteConfirm').value = '';
+            document.getElementById('confirmDeleteBtn').disabled = true;
+        }
+
+        function checkDeleteConfirm() {
+            const input = document.getElementById('deleteConfirm').value;
+            document.getElementById('confirmDeleteBtn').disabled = input !== 'DELETE';
+        }
+
+        async function deleteAccount() {
+            try {
+                const response = await fetch('@Url.Action("DeleteAccount", "Setting")', {
+                    method: 'POST',
+                    headers: {
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value
+                    }
+                });
+
+                if (!response.ok) throw new Error('Failed to delete account');
+
+                showNotification('Account deleted successfully');
+                setTimeout(() => {
+                    window.location.href = '@Url.Action("LoginView", "Login")';
+                }, 1500);
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Failed to delete account. Please try again.');
+            }
+        }
+
+        // Save Settings - Posts to SettingController.UpdateProfile
+        async function saveSettings() {
+            if (isSaving) return;
+
+            const username = document.getElementById('username').value.trim();
+            const email = document.getElementById('email').value.trim();
+            const jobTitle = document.getElementById('jobTitle').value.trim();
+            const currentPassword = document.getElementById('currentPassword').value;
+            const newPassword = document.getElementById('newPassword').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+
+            // Validation
+            if (!username || !email) {
+                alert('Please fill in all required fields');
+                return;
+            }
+
+            // Password validation
+            if (newPassword || confirmPassword) {
+                if (!currentPassword) {
+                    alert('Current password is required to change password');
+                    return;
+                }
+                if (newPassword !== confirmPassword) {
+                    alert('New passwords do not match');
+                    return;
+                }
+                if (newPassword.length < 8) {
+                    alert('New password must be at least 8 characters');
+                    return;
+                }
+            }
+
+            isSaving = true;
+            const btn = document.getElementById('saveSettingsBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span>Saving...';
+
+            try {
+                // Use FormData to match [FromForm] SettingDTO
+                const formData = new FormData();
+                formData.append('UserName', username);
+                formData.append('Email', email);
+                formData.append('JobTitle', jobTitle);
+                formData.append('Location', selectedLocationId); // Send ID
+
+                if (currentPassword) formData.append('CurrentPassword', currentPassword);
+                if (newPassword) formData.append('NewPassword', newPassword);
+                if (confirmPassword) formData.append('ConfirmPassword', confirmPassword);
+
+                // Append files if selected (these come from the modal selections)
+                if (avatarFile) formData.append('Avatar', avatarFile);
+                if (cvFile) formData.append('CV', cvFile);
+
+                const response = await fetch('@Url.Action("UpdateProfile", "Setting")', {
+                    method: 'POST',
+                    headers: {
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value
+                    },
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(errorText || 'Failed to save settings');
+                }
+
+                const result = await response.text();
+                showNotification(result || 'Settings saved successfully!');
+
+                // Clear password fields after successful save
+                document.getElementById('currentPassword').value = '';
+                document.getElementById('newPassword').value = '';
+                document.getElementById('confirmPassword').value = '';
+
+                // Clear the file variables after successful upload
+                avatarFile = null;
+                cvFile = null;
+
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error: ' + error.message);
+            } finally {
+                isSaving = false;
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-save" style="margin-right: 0.5rem;"></i>Save All Changes';
+            }
+        }
+
+        function resetForm() {
+            if (confirm('Are you sure you want to discard all changes?')) {
+                location.reload();
+            }
+        }
+
+        function showNotification(message) {
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                top: 100px;
+                right: 20px;
+                background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+                color: white;
+                padding: 1rem 1.5rem;
+                border-radius: 12px;
+                box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+                z-index: 3000;
+                animation: slideInRight 0.3s ease;
+                font-weight: 500;
+            `;
+            notification.innerHTML = `<i class="fas fa-check-circle" style="margin-right: 0.5rem;"></i>${message}`;
+            document.body.appendChild(notification);
+
+            setTimeout(() => {
+                notification.style.animation = 'slideOutRight 0.3s ease forwards';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+
+        // Close modals on escape
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeAvatarModal();
+                closeDeleteModal();
+            }
+        });
+    </script>
+}

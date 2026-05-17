@@ -1,0 +1,70 @@
+﻿@using System.Security.Claims
+
+<aside class="chat-sidebar" id="chatSidebar">
+    <div class="sidebar-header">
+        <img src="https://ui-avatars.com/api/?name=@Uri.EscapeDataString(User.Identity.Name ?? "Me")&background=random"
+             alt="Me" class="current-user-avatar" id="currentUserAvatar">
+        <div class="current-user-info">
+            <h3>@User.Identity.Name</h3>
+            <p>Online</p>
+        </div>
+    </div>
+
+    <div class="search-container">
+        <input type="text" class="search-input" placeholder="Search or start new chat" id="searchInput">
+    </div>
+
+    <div class="conversations-list" id="conversationsList">
+        <!-- Populated by JS -->
+    </div>
+</aside>
+
+<script>
+    // Template for conversation item (used in JS)
+    function getConversationItemHtml(conv) {
+        const isActive = conv.id === chatApp.activeConversationId;
+        const lastMsgTime = conv.lastMessageTime ? messageRenderer.formatTime(conv.lastMessageTime) : '';
+        const hasUnread = conv.unreadMessageCount > 0;
+        let displayMessage = conv.lastMessage || 'No messages';
+        if (displayMessage.length > 30) displayMessage = displayMessage.substring(0, 30) + '...';
+
+        // Show sender name in preview for groups
+        if (conv.isGroup && conv.lastMessageSenderName && !conv.isLastMessageFromMe) {
+            displayMessage = `${conv.lastMessageSenderName}: ${displayMessage}`;
+        }
+
+        let statusHtml = '';
+        if (!hasUnread && conv.lastMessage && conv.isLastMessageFromMe) {
+            if (conv.lastMessageRead) {
+                statusHtml = `<span class="message-status-preview read"><i class="fas fa-check-double"></i></span>`;
+            } else if (conv.lastMessageDelivered) {
+                statusHtml = `<span class="message-status-preview delivered"><i class="fas fa-check-double"></i></span>`;
+            } else {
+                statusHtml = `<span class="message-status-preview"><i class="fas fa-check"></i></span>`;
+            }
+        }
+
+        const groupIcon = conv.isGroup ? '<div class="group-icon"><i class="fas fa-users"></i></div>' : '';
+
+        return `
+            <div class="conversation-item ${isActive ? 'active' : ''}"
+                 onclick="chatApp.selectConversation(${conv.id})" data-id="${conv.id}">
+                <div class="conversation-avatar">
+                    <img src="${conv.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(conv.name || 'U')}&background=random`}"
+                         alt="${conv.name}">
+                    ${groupIcon}
+                </div>
+                <div class="conversation-details">
+                    <div class="conversation-header">
+                        <span class="conversation-name">${conv.name || 'Unknown'}</span>
+                        <span class="conversation-time">${lastMsgTime}</span>
+                    </div>
+                    <div class="conversation-preview-row">
+                        <span class="last-message-preview">${displayMessage} ${statusHtml}</span>
+                        ${hasUnread ? `<span class="unread-badge">${conv.unreadMessageCount}</span>` : ''}
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+</script>

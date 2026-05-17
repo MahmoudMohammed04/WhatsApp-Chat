@@ -1,0 +1,43 @@
+﻿@using MVC_Project2.Models.JobModels
+@using MVC_Project2.ViewModels.Profile
+@*
+    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
+*@
+@{
+
+}
+
+@model LayoutProfileViewModel
+
+
+<div class="profile-card fade-in">
+    <div class="avatar-container">
+        <img src="@(Model.Avatar)"
+             alt="@(Model.UserName ?? "User")" class="avatar">
+        <div class="status-indicator"></div>
+    </div>
+    <h2 class="profile-name">@(Model.UserName)</h2>
+    <p class="profile-title">@(Model.JobTitle)</p>
+    <div class="profile-location">
+        <i class="fas fa-map-marker-alt"></i>
+        <span>@(Model.location)</span>
+    </div>
+    <div class="profile-stats">
+        <div class="stat">
+            <div class="stat-value">@(Model.connections)</div>
+            <div class="stat-label">Connections</div>
+        </div>
+        <div class="stat">
+            <div class="stat-value">@(Model.jobOffers)</div>
+            <div class="stat-label">Offers</div>
+        </div>
+    </div>
+    @if (Model.CVFile != null)
+    {
+        <a href="@Model.CVFile"
+        " class="btn-primary">
+            <i class="fas fa-download" style="margin-right: 0.5rem;"></i>
+            Download CV
+        </a>
+    }
+</div>

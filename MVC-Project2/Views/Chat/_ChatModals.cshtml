@@ -1,0 +1,25 @@
+﻿<!-- File Preview Modal -->
+<div class="file-preview-modal" id="filePreviewModal" onclick="chatModals.closeFilePreview()">
+    <div class="file-preview-content" onclick="event.stopPropagation()">
+        <button class="file-preview-close" onclick="chatModals.closeFilePreview()">
+            <i class="fas fa-times"></i>
+        </button>
+        <div id="filePreviewContainer"></div>
+        <a id="filePreviewDownload" class="file-preview-download" href="#" download>
+            <i class="fas fa-download"></i> Download
+        </a>
+    </div>
+</div>
+
+<!-- Message Info Modal -->
+<div class="message-info-modal" id="messageInfoModal" onclick="chatModals.closeMessageInfo()">
+    <div class="message-info-content" onclick="event.stopPropagation()">
+        <div class="message-info-header">
+            <h3>Message Info</h3>
+            <button class="message-info-close" onclick="chatModals.closeMessageInfo()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="message-info-body" id="messageInfoBody"></div>
+    </div>
+</div>

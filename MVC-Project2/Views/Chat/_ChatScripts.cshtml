@@ -1,0 +1,1396 @@
+﻿@using System.Security.Claims
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+<script>
+    // ==========================================
+    // CONFIGURATION
+    // ==========================================
+    const CHAT_CONFIG = {
+        currentUserId: @Html.Raw(Json.Serialize(int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0"))),
+        currentUserName: '@User.Identity.Name',
+        urls: {
+            getConversations: '@Url.Action("GetConversationList", "Chat")',
+            getLatestMessages: '@Url.Action("GetLatestMessages", "Chat")',
+            getOlderMessages: '@Url.Action("GetOlderMessages", "Chat")',
+            sendMessage: '@Url.Action("SendMessage", "Chat")',
+            deleteMessage: '@Url.Action("DeleteMessage", "Chat")',
+            messageStatus: '@Url.Action("ShowMessageStatus", "Chat")'
+        }
+    };
+
+    // ==========================================
+    // FILE UTILITIES MODULE
+    // ==========================================
+    const fileUtils = {
+        icons: {
+            'image': 'fa-image', 'video': 'fa-video', 'pdf': 'fa-file-pdf',
+            'doc': 'fa-file-word', 'docx': 'fa-file-word', 'txt': 'fa-file-alt',
+            'ppt': 'fa-file-powerpoint', 'pptx': 'fa-file-powerpoint',
+            'xls': 'fa-file-excel', 'xlsx': 'fa-file-excel',
+            'zip': 'fa-file-archive', 'rar': 'fa-file-archive',
+            'default': 'fa-file'
+        },
+
+        getExtension(filename) {
+            return filename.split('.').pop().toLowerCase();
+        },
+
+        getIcon(filename) {
+            const ext = this.getExtension(filename);
+            return this.icons[ext] || this.icons['default'];
+        },
+
+        isImage(filename) {
+            return ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg'].includes(this.getExtension(filename));
+        },
+
+        isVideo(filename) {
+            return ['mp4', 'webm', 'ogg', 'mov', 'avi', 'mkv'].includes(this.getExtension(filename));
+        }
+    };
+
+    // ==========================================
+    // MESSAGE RENDERER MODULE
+    // ==========================================
+    const messageRenderer = {
+        singleCheck: `<svg viewBox="0 0 12 12"><path d="M2 6l3 3 5-6" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+        doubleCheck: `<svg viewBox="0 0 16 12"><path d="M2 6l3 3 5-6M8 6l3 3 5-6" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+
+        lastSenderId: null,
+
+        resetGrouping() {
+            this.lastSenderId = null;
+        },
+
+        renderFiles(filesUrl) {
+            if (!filesUrl?.length) return '';
+
+            const images = filesUrl.filter(url => fileUtils.isImage(url));
+            const videos = filesUrl.filter(url => fileUtils.isVideo(url));
+            const others = filesUrl.filter(url => !fileUtils.isImage(url) && !fileUtils.isVideo(url));
+
+            let html = '<div class="message-files">';
+
+            if (images.length) {
+                const gridClass = images.length === 1 ? 'single' : '';
+                html += `<div class="image-grid ${gridClass}">${images.map(url => `
+                    <div class="image-attachment" onclick="chatModals.openFilePreview('${url}', 'image')">
+                        <img src="${url}" alt="Image" loading="lazy">
+                    </div>
+                `).join('')}</div>`;
+            }
+
+            videos.forEach(url => {
+                html += `<div class="video-attachment"><video controls preload="metadata"><source src="${url}" type="video/${fileUtils.getExtension(url)}"></video></div>`;
+            });
+
+            others.forEach(url => {
+                const name = url.split('/').pop();
+                html += `<a href="${url}" target="_blank" class="file-attachment" download>
+                    <div class="file-icon"><i class="fas ${fileUtils.getIcon(name)}"></i></div>
+                    <div class="file-info">
+                        <div class="file-name">${name}</div>
+                        <div class="file-size">Click to download</div>
+                    </div>
+                </a>`;
+            });
+
+            return html + '</div>';
+        },
+
+        renderMessage(msg, isGroup = false) {
+            const isMe = msg.fromUser;
+            const status = msg.isRead ? 'read' : (msg.delivered ? 'delivered' : 'sent');
+            const hasFiles = msg.filesUrl?.length > 0;
+            const hasText = msg.text?.trim().length > 0;
+
+            // CRITICAL FIX: Ensure messageId is always a string for consistent dataset attributes
+            const messageId = String(msg.id || msg.tempId);
+            const tempId = msg.tempId ? String(msg.tempId) : null;
+
+            // Use MessageDTO properties (handle both PascalCase and camelCase)
+            const senderId = msg.senderId || msg.SenderId;
+            const senderName = msg.senderName || msg.SenderName;
+            const senderAvatar = msg.senderAvatar || msg.SenderAvatar;
+
+            // Check if consecutive from same sender
+            const isConsecutive = isGroup && !isMe && this.lastSenderId === senderId;
+
+            let wrapperClass = `message-wrapper ${isMe ? 'sent' : 'received'}`;
+            if (isGroup) wrapperClass += ' group';
+            if (isConsecutive) wrapperClass += ' consecutive';
+
+            // Update tracker for next message
+            this.lastSenderId = isMe ? null : senderId;
+
+            // Build sender info HTML for groups
+            let senderInfoHtml = '';
+            if (isGroup && !isMe && !isConsecutive) {
+                const avatarUrl = senderAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(senderName || 'U')}&background=random`;
+                senderInfoHtml = `
+                    <div class="message-sender-info">
+                        <img src="${avatarUrl}" class="message-sender-avatar" alt="${senderName || 'Unknown'}">
+                        <span class="message-sender-name">${senderName || 'Unknown'}</span>
+                    </div>
+                `;
+            }
+
+            // CRITICAL FIX: Store both id and temp-id as strings in dataset
+            const dataAttrs = tempId
+                ? `data-id="${messageId}" data-temp-id="${tempId}"`
+                : `data-id="${messageId}"`;
+
+            // CRITICAL FIX: No inline onclick - using delegated handler
+            return `
+                <div class="${wrapperClass}" ${dataAttrs} data-sender-id="${senderId}">
+                    ${senderInfoHtml}
+                    <div class="message-bubble">
+                        <div class="message-content">
+                            ${hasFiles ? this.renderFiles(msg.filesUrl) : ''}
+                            ${hasText ? `<div class="message-text">${this.escapeHtml(msg.text)}</div>` : ''}
+                            <div class="message-meta">
+                                <span>${this.formatTime(msg.time)}</span>
+                                ${isMe ? `<span class="message-status" title="View message info">
+                                    <span class="checkmark ${status}">${status === 'sent' ? this.singleCheck : this.doubleCheck}</span>
+                                </span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    ${isMe ? `<div class="message-actions">
+                        <button class="message-action-btn delete" onclick="chatApp.deleteMessage('${messageId}')" title="Delete message">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>` : ''}
+                </div>
+            `;
+        },
+
+        escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text || '';
+            return div.innerHTML;
+        },
+
+        formatTime(ts) {
+            if (!ts) return '';
+            return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        },
+
+        formatDateTime(ts) {
+            if (!ts) return '';
+            return new Date(ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        }
+    };
+
+    // ==========================================
+    // MODAL MANAGER
+    // ==========================================
+    const chatModals = {
+        openFilePreview(url, type) {
+            console.log('Opening file preview:', url, type);
+            const modal = document.getElementById('filePreviewModal');
+            const container = document.getElementById('filePreviewContainer');
+            const downloadBtn = document.getElementById('filePreviewDownload');
+
+            if (!modal || !container) {
+                console.error('Modal elements not found');
+                return;
+            }
+
+            container.innerHTML = type === 'image'
+                ? `<img src="${url}" alt="Preview" style="max-width: 100%; max-height: 80vh; border-radius: 8px;">`
+                : `<video controls autoplay style="max-width: 100%; max-height: 80vh; border-radius: 8px;"><source src="${url}" type="video/${fileUtils.getExtension(url)}"></video>`;
+
+            downloadBtn.href = url;
+            downloadBtn.download = url.split('/').pop();
+
+            // CRITICAL FIX: Use classList to toggle visibility
+            modal.classList.add('active');
+            console.log('File preview modal opened');
+        },
+
+        closeFilePreview() {
+            const modal = document.getElementById('filePreviewModal');
+            const container = document.getElementById('filePreviewContainer');
+            if (modal) modal.classList.remove('active');
+            if (container) container.innerHTML = '';
+        },
+
+        closeMessageInfo() {
+            const modal = document.getElementById('messageInfoModal');
+            if (modal) modal.classList.remove('active');
+        }
+    };
+
+    // ==========================================
+    // MAIN CHAT APPLICATION
+    // ==========================================
+    const chatApp = {
+        connection: null,
+        activeConversationId: null,
+        conversations: [],
+        messages: [],
+        selectedFiles: [],
+
+        // Track which messages we've already marked to prevent duplicates
+        deliveredMessages: new Set(),
+        readMessages: new Set(),
+
+        // Track pending status updates for messages that haven't been confirmed yet
+        pendingStatusUpdates: new Map(), // messageId -> {delivered: bool, read: bool}
+
+        // Map temp IDs to real IDs for messages sent via HTTP POST
+        tempToRealIdMap: new Map(), // tempId -> realId
+
+        typingTimeout: null,
+        isLoadingOlder: false,
+        hasMoreMessages: true,
+        typingStopTimeout: null,
+
+        async init() {
+            console.log("CHAT_CONFIG initialized:", CHAT_CONFIG);
+            await this.initSignalR();
+            await this.loadConversations();
+            this.setupEventListeners();
+        },
+
+        async initSignalR() {
+            this.connection = new signalR.HubConnectionBuilder()
+                .withUrl("/chatHub")
+                .withAutomaticReconnect()
+                .build();
+
+            this.setupSignalRHandlers();
+
+            try {
+                await this.connection.start();
+                console.log("SignalR Connected successfully");
+            } catch (err) {
+                console.error("SignalR Connection Error:", err);
+                setTimeout(() => this.initSignalR(), 5000);
+            }
+        },
+
+        setupSignalRHandlers() {
+            // Receive new message
+            this.connection.on("ReceiveMessage", (data) => {
+                console.log("ReceiveMessage:", data);
+
+                const isActive = this.activeConversationId === data.conversationId;
+                const isFromMe = data.senderId === CHAT_CONFIG.currentUserId;
+                const conv = this.conversations.find(c => c.id === data.conversationId);
+                const isGroup = conv?.isGroup || conv?.IsGroup || false;
+
+                if (isActive && !isFromMe) {
+                    const newMessage = {
+                        id: data.messageId,
+                        SenderId: data.senderId,
+                        SenderName: data.senderName,
+                        SenderAvatar: data.senderImageUrl,
+                        text: data.text,
+                        time: data.timestamp,
+                        fromUser: false,
+                        isRead: false,
+                        delivered: false,
+                        filesUrl: data.filesUrl || []
+                    };
+
+                    this.messages.push(newMessage);
+                    this.appendSingleMessage(newMessage, isGroup);
+
+                    // Mark as delivered and read for incoming messages
+                    this.safeMarkDelivered(data.messageId, data.conversationId);
+                    setTimeout(() => this.safeMarkRead(data.messageId, data.conversationId), 300);
+                } else if (!isFromMe) {
+                    this.updateConversationWithNewMessage(data);
+                    this.safeMarkDelivered(data.messageId, data.conversationId);
+                }
+            });
+
+            // Message deleted
+            this.connection.on("MessageDeleted", (data) => {
+                console.log("MessageDeleted:", data);
+                const messageId = String(data.messageId);
+                this.messages = this.messages.filter(m => String(m.id) !== messageId);
+
+                if (this.activeConversationId === data.conversationId) {
+                    const msgEl = document.querySelector(`.message-wrapper[data-id="${messageId}"]`);
+                    if (msgEl) msgEl.remove();
+                }
+            });
+
+            // Messages delivered status update - WITH TEMP ID HANDLING
+            this.connection.on("MessagesDelivered", (data) => {
+                console.log("MessagesDelivered:", data);
+
+                // Store pending status update
+                if (!this.pendingStatusUpdates.has(data.messageId)) {
+                    this.pendingStatusUpdates.set(data.messageId, {});
+                }
+                this.pendingStatusUpdates.get(data.messageId).delivered = true;
+                this.pendingStatusUpdates.get(data.messageId).isFullyDelivered = data.isFullyDelivered;
+
+                // Check if we have a temp ID mapping for this message
+                let realId = data.messageId;
+                for (const [tempId, mappedRealId] of this.tempToRealIdMap.entries()) {
+                    if (mappedRealId === data.messageId) {
+                        console.log(`Found temp mapping: ${tempId} -> ${data.messageId}`);
+                        break;
+                    }
+                }
+
+                let msg = this.messages.find(m => String(m.id) === String(data.messageId) && m.fromUser);
+
+                // If not found by ID, check if any temp message needs to be updated
+                if (!msg) {
+                    const tempMsgs = this.messages.filter(m => m.tempId && m.fromUser);
+                    if (tempMsgs.length > 0) {
+                        // Find the most recent temp message and update it
+                        msg = tempMsgs.sort((a, b) => new Date(b.time) - new Date(a.time))[0];
+                        const tempId = msg.tempId;
+
+                        // Update the message object
+                        msg.id = data.messageId;
+                        msg.delivered = true;
+                        delete msg.tempId;
+
+                        // Store mapping
+                        this.tempToRealIdMap.set(tempId, data.messageId);
+
+                        // Update DOM element
+                        const el = document.querySelector(`.message-wrapper[data-temp-id="${tempId}"]`);
+                        if (el) {
+                            el.dataset.id = data.messageId;
+                            el.removeAttribute('data-temp-id');
+                            this.updateMessageStatusUI(data.messageId, 'delivered');
+                        }
+
+                        console.log(`Updated temp message ${tempId} to real ID ${data.messageId} with delivered status`);
+                    }
+                } else {
+                    msg.delivered = true;
+                    if (this.activeConversationId === data.conversationId) {
+                        this.updateMessageStatusUI(data.messageId, msg.isRead ? 'read' : 'delivered');
+                    }
+                }
+
+                // Update all earlier messages as delivered too
+                this.messages.forEach(m => {
+                    if (m.fromUser && m.id <= data.messageId) {
+                        m.delivered = true;
+                        if (this.activeConversationId === data.conversationId && m.id !== data.messageId) {
+                            this.updateMessageStatusUI(m.id, m.isRead ? 'read' : 'delivered');
+                        }
+                    }
+                });
+
+                this.updateConversationPreviewStatus(data.conversationId, data.messageId);
+            });
+
+            // CRITICAL FIX: MessageRead handler with proper type coercion and temp ID handling
+            this.connection.on("MessageRead", (data) => {
+                console.log("MessageRead received:", data);
+
+                if (!data) {
+                    console.warn("MessageRead: No data received");
+                    return;
+                }
+
+                // Store pending status update
+                if (!this.pendingStatusUpdates.has(data.messageId)) {
+                    this.pendingStatusUpdates.set(data.messageId, {});
+                }
+                this.pendingStatusUpdates.get(data.messageId).read = true;
+                this.pendingStatusUpdates.get(data.messageId).fullyRead = data.fullyRead;
+
+                // Handle both camelCase (JS) and PascalCase (C# JSON serialization)
+                const msgId = data.messageId || data.MessageId;
+                const convId = data.conversationId || data.ConversationId;
+                const fullyRead = data.fullyRead || data.FullyRead;
+
+                if (!msgId) {
+                    console.warn("MessageRead: No messageId in data", data);
+                    return;
+                }
+
+                // Convert to string for consistent comparison
+                const messageIdStr = String(msgId);
+                const conversationIdNum = parseInt(convId);
+
+                console.log(`Processing MessageRead: msgId=${messageIdStr}, convId=${conversationIdNum}`);
+
+                // Find message using loose equality to handle int/string differences
+                const msg = this.messages.find(m => {
+                    const match = (String(m.id) === messageIdStr || String(m.tempId) === messageIdStr) && m.fromUser;
+                    if (match) console.log(`Found message: ${m.id} (temp: ${m.tempId})`);
+                    return match;
+                });
+
+                if (msg) {
+                    msg.isRead = true;
+                    msg.delivered = true;
+
+                    // Apply any pending status that arrived before the message was confirmed
+                    const pendingStatus = this.pendingStatusUpdates.get(msgId);
+                    if (pendingStatus) {
+                        if (pendingStatus.delivered) msg.delivered = true;
+                        if (pendingStatus.read) msg.isRead = true;
+                        this.pendingStatusUpdates.delete(msgId);
+                    }
+
+                    // Update UI if we're in the same conversation
+                    if (this.activeConversationId === conversationIdNum) {
+                        // Use the real ID for UI update
+                        const uiMessageId = msg.id ? String(msg.id) : messageIdStr;
+                        console.log(`Updating UI for message ${uiMessageId} to 'read'`);
+                        this.updateMessageStatusUI(uiMessageId, 'read');
+                    } else {
+                        console.log(`Not updating UI: active=${this.activeConversationId}, target=${conversationIdNum}`);
+                    }
+                } else {
+                    console.warn("MessageRead: Message not found in local array", messageIdStr);
+                }
+
+                this.updateConversationPreviewStatus(convId, msgId);
+            });
+
+            // User typing indicator
+            this.connection.on("UserTyping", (data) => {
+                if (data.userId !== CHAT_CONFIG.currentUserId && this.activeConversationId) {
+                    if (data.isTyping) this.showTypingIndicator(data.userName);
+                    else this.hideTypingIndicator();
+                }
+            });
+
+            // Reconnection handler
+            this.connection.onreconnected(async () => {
+                console.log("SignalR Reconnected");
+                if (this.activeConversationId) {
+                    await this.connection.invoke("JoinConversation", this.activeConversationId);
+                }
+                await this.loadConversations();
+            });
+        },
+
+        // CRITICAL FIX: updateMessageStatusUI with string conversion and temp ID handling
+        updateMessageStatusUI(messageId, status) {
+            const idStr = String(messageId);
+            console.log(`updateMessageStatusUI: Looking for message ${idStr} with status ${status}`);
+
+            // Try to find by data-id first
+            let el = document.querySelector(`.message-wrapper[data-id="${idStr}"] .checkmark`);
+
+            // If not found, check if we have a temp mapping
+            if (!el) {
+                for (const [tempId, realId] of this.tempToRealIdMap.entries()) {
+                    if (String(realId) === idStr) {
+                        const wrapper = document.querySelector(`.message-wrapper[data-temp-id="${tempId}"]`);
+                        if (wrapper) {
+                            el = wrapper.querySelector('.checkmark');
+                            // Update the wrapper's data-id
+                            wrapper.dataset.id = idStr;
+                            wrapper.removeAttribute('data-temp-id');
+                        }
+                        break;
+                    }
+                }
+            }
+
+            if (!el) {
+                console.warn(`updateMessageStatusUI: Element not found for message ${idStr}`);
+                return;
+            }
+
+            // Don't downgrade status (read -> delivered)
+            if (el.classList.contains('read') && status !== 'read') {
+                console.log(`Skipping status update: already read`);
+                return;
+            }
+
+            el.className = `checkmark ${status}`;
+            el.innerHTML = status === 'sent' ? messageRenderer.singleCheck : messageRenderer.doubleCheck;
+
+            console.log(`Status successfully updated to ${status} for message ${idStr}`);
+        },
+
+        showTypingIndicator(name) {
+            const indicator = document.getElementById('typingIndicator');
+            if (!indicator) return;
+
+            document.getElementById('typingUserName').textContent = name || 'Someone';
+            indicator.style.display = 'flex';
+            clearTimeout(this.typingTimeout);
+            this.typingTimeout = setTimeout(() => this.hideTypingIndicator(), 5000);
+        },
+
+        hideTypingIndicator() {
+            const indicator = document.getElementById('typingIndicator');
+            if (indicator) indicator.style.display = 'none';
+        },
+
+        async loadConversations() {
+            try {
+                const response = await fetch(CHAT_CONFIG.urls.getConversations, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value
+                    },
+                    body: JSON.stringify({})
+                });
+
+                if (!response.ok) throw new Error('Failed to load conversations');
+                this.conversations = await response.json();
+                this.renderConversations();
+            } catch (error) {
+                console.error('Error loading conversations:', error);
+            }
+        },
+
+        renderConversations() {
+            const container = document.getElementById('conversationsList');
+            if (!this.conversations.length) {
+                container.innerHTML = '<div style="padding: 2rem; text-align: center; color: var(--text-secondary);">No conversations yet</div>';
+                return;
+            }
+
+            container.innerHTML = this.conversations.map(conv => {
+                const isActive = conv.id === this.activeConversationId;
+                const time = conv.lastMessageTime ? messageRenderer.formatTime(conv.lastMessageTime) : '';
+                const hasUnread = conv.unreadMessageCount > 0;
+
+                let displayMessage = conv.lastMessage || 'No messages';
+                if (displayMessage.length > 30) displayMessage = displayMessage.substring(0, 30) + '...';
+
+                // Show sender name in preview for groups
+                if (conv.isGroup && conv.lastMessageSenderName && !conv.isLastMessageFromMe) {
+                    displayMessage = `${conv.lastMessageSenderName}: ${displayMessage}`;
+                }
+
+                // CRITICAL FIX: Show status icons in conversation preview
+                let statusHtml = '';
+                if (!hasUnread && conv.lastMessage && conv.isLastMessageFromMe) {
+                    if (conv.lastMessageRead) {
+                        statusHtml = `<span class="message-status-preview read"><i class="fas fa-check-double"></i></span>`;
+                    } else if (conv.lastMessageDelivered) {
+                        statusHtml = `<span class="message-status-preview delivered"><i class="fas fa-check-double"></i></span>`;
+                    } else {
+                        statusHtml = `<span class="message-status-preview"><i class="fas fa-check"></i></span>`;
+                    }
+                }
+
+                const isGroup = conv.isGroup || conv.IsGroup;
+                const groupIcon = isGroup ? '<div class="group-icon"><i class="fas fa-users"></i></div>' : '';
+
+                return `
+                    <div class="conversation-item ${isActive ? 'active' : ''}"
+                         onclick="chatApp.selectConversation(${conv.id})" data-id="${conv.id}">
+                        <div class="conversation-avatar">
+                            <img src="${conv.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(conv.name || 'U')}&background=random`}" alt="${conv.name}">
+                            ${groupIcon}
+                        </div>
+                        <div class="conversation-details">
+                            <div class="conversation-header">
+                                <span class="conversation-name">${conv.name || 'Unknown'}</span>
+                                <span class="conversation-time">${time}</span>
+                            </div>
+                            <div class="conversation-preview-row">
+                                <span class="last-message-preview">${displayMessage} ${statusHtml}</span>
+                                ${hasUnread ? `<span class="unread-badge">${conv.unreadMessageCount}</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        },
+
+        updateConversationWithNewMessage(data) {
+            const conv = this.conversations.find(c => c.id === data.conversationId);
+            if (conv) {
+                conv.lastMessage = data.text || (data.filesUrl?.length > 0 ? '📎 Attachment' : '');
+                conv.lastMessageTime = data.timestamp;
+                conv.unreadMessageCount = (conv.unreadMessageCount || 0) + 1;
+                conv.lastMessageId = data.messageId;
+
+                this.conversations = this.conversations.filter(c => c.id !== data.conversationId);
+                this.conversations.unshift(conv);
+                this.renderConversations();
+            } else {
+                this.loadConversations();
+            }
+        },
+
+        // CRITICAL FIX: Update conversation preview status
+        updateConversationPreviewStatus(conversationId, messageId) {
+            const conv = this.conversations.find(c => c.id === conversationId);
+            if (!conv) return;
+
+            const msg = this.messages.find(m => String(m.id) === String(messageId) && m.fromUser);
+            if (!msg) return;
+
+            const ourMessages = this.messages.filter(m => m.fromUser);
+            const mostRecent = ourMessages.sort((a, b) => new Date(b.time) - new Date(a.time))[0];
+
+            if (mostRecent && String(mostRecent.id) === String(messageId)) {
+                conv.lastMessageDelivered = msg.delivered;
+                conv.lastMessageRead = msg.isRead;
+                conv.isLastMessageFromMe = true;
+                this.renderConversations();
+            }
+        },
+
+        async selectConversation(id) {
+            if (this.activeConversationId && this.activeConversationId !== id) {
+                try {
+                    await this.connection.invoke("LeaveConversation", this.activeConversationId);
+                } catch (e) {
+                    console.warn("Error leaving conversation:", e);
+                }
+            }
+
+            this.activeConversationId = id;
+            this.selectedFiles = [];
+            this.updateSelectedFilesUI();
+
+            messageRenderer.resetGrouping();
+
+            this.hasMoreMessages = true;
+            this.isLoadingOlder = false;
+
+            const conv = this.conversations.find(c => c.id === id);
+            if (conv) {
+                conv.unreadMessageCount = 0;
+                this.renderConversations();
+            }
+
+            document.getElementById('chatPlaceholder').style.display = 'none';
+            document.getElementById('activeChat').style.display = 'flex';
+
+            try {
+                await this.connection.invoke("JoinConversation", id);
+            } catch (e) {
+                console.error("Error joining conversation:", e);
+            }
+
+            await this.loadLatestMessages(id);
+
+            if (conv) {
+                document.getElementById('activeChatName').textContent = conv.name || 'Chat';
+                document.getElementById('activeChatAvatar').src = conv.image ||
+                    `https://ui-avatars.com/api/?name=${encodeURIComponent(conv.name || 'U')}&background=random`;
+
+                const isGroup = conv.isGroup || conv.IsGroup;
+                document.getElementById('activeChatStatusText').textContent = isGroup ? 'Group' : 'online';
+            }
+        },
+
+        async loadLatestMessages(conversationId) {
+            try {
+                const response = await fetch(CHAT_CONFIG.urls.getLatestMessages, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value
+                    },
+                    body: `conversationId=${conversationId}`
+                });
+
+                if (!response.ok) throw new Error('Failed to load messages');
+
+                const messages = await response.json();
+                this.messages = messages || [];
+                this.renderMessages();
+                this.setupInfiniteScroll();
+
+                // Mark all unread messages as read
+                setTimeout(() => this.markAllUnreadAsRead(), 100);
+            } catch (error) {
+                console.error('Error loading messages:', error);
+            }
+        },
+
+        // CRITICAL FIX: Mark all unread messages as read
+        async markAllUnreadAsRead() {
+            if (!this.activeConversationId) return;
+
+            const unreadIds = this.messages
+                .filter(m => !m.fromUser && !m.isRead && !this.readMessages.has(`${this.activeConversationId}-${m.id}`))
+                .map(m => m.id);
+
+            if (unreadIds.length === 0) return;
+
+            try {
+                await this.connection.invoke("MarkMessagesAsReadBulk", unreadIds, this.activeConversationId);
+                unreadIds.forEach(id => this.readMessages.add(`${this.activeConversationId}-${id}`));
+            } catch (err) {
+                console.error("Bulk mark read failed:", err);
+            }
+        },
+
+        async loadOlderMessages() {
+            if (this.isLoadingOlder || !this.hasMoreMessages || !this.activeConversationId) return;
+
+            const container = document.getElementById('messagesArea');
+            const firstMessage = container.querySelector('.message-wrapper');
+            if (!firstMessage) return;
+
+            const firstMessageId = parseInt(firstMessage.dataset.id);
+            if (!firstMessageId) return;
+
+            this.isLoadingOlder = true;
+
+            const loadingIndicator = document.createElement('div');
+            loadingIndicator.className = 'loading-older';
+            loadingIndicator.innerHTML = '<div style="text-align: center; padding: 10px; color: var(--text-secondary);"><i class="fas fa-spinner fa-spin"></i> Loading...</div>';
+            container.insertBefore(loadingIndicator, container.firstChild);
+
+            try {
+                const response = await fetch(CHAT_CONFIG.urls.getOlderMessages, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value
+                    },
+                    body: `conversationId=${this.activeConversationId}&beforeMessageId=${firstMessageId}`
+                });
+
+                if (!response.ok) throw new Error('Failed to load older messages');
+
+                const olderMessages = await response.json();
+
+                if (!olderMessages || olderMessages.length === 0) {
+                    this.hasMoreMessages = false;
+                } else {
+                    this.messages = [...olderMessages, ...this.messages];
+                    this.renderOlderMessages(olderMessages);
+                }
+            } catch (error) {
+                console.error('Error loading older messages:', error);
+            } finally {
+                loadingIndicator.remove();
+                this.isLoadingOlder = false;
+            }
+        },
+
+        setupInfiniteScroll() {
+            const container = document.getElementById('messagesArea');
+            container.removeEventListener('scroll', this.handleScroll);
+
+            this.handleScroll = (e) => {
+                if (e.target.scrollTop < 100 && !this.isLoadingOlder && this.hasMoreMessages) {
+                    this.loadOlderMessages();
+                }
+            };
+
+            container.addEventListener('scroll', this.handleScroll);
+        },
+
+        renderMessages() {
+            const container = document.getElementById('messagesArea');
+            container.innerHTML = '';
+
+            messageRenderer.resetGrouping();
+
+            const conv = this.conversations.find(c => c.id === this.activeConversationId);
+            const isGroup = conv?.isGroup || conv?.IsGroup || false;
+
+            let lastDate = null;
+            const sorted = [...this.messages].sort((a, b) => new Date(a.time) - new Date(b.time));
+
+            sorted.forEach((msg) => {
+                const msgDate = new Date(msg.time).toLocaleDateString();
+
+                if (msgDate !== lastDate) {
+                    this.appendDateSeparator(msgDate);
+                    lastDate = msgDate;
+                    messageRenderer.resetGrouping();
+                }
+
+                container.insertAdjacentHTML('beforeend', messageRenderer.renderMessage(msg, isGroup));
+            });
+
+            this.scrollToBottom();
+        },
+
+        renderOlderMessages(olderMessages) {
+            const container = document.getElementById('messagesArea');
+            const conv = this.conversations.find(c => c.id === this.activeConversationId);
+            const isGroup = conv?.isGroup || conv?.IsGroup || false;
+
+            const firstVisibleMsg = container.querySelector('.message-wrapper');
+            const firstVisibleSenderId = firstVisibleMsg ? parseInt(firstVisibleMsg.dataset.senderId) : null;
+
+            const scrollHeight = container.scrollHeight;
+
+            const sorted = [...olderMessages].sort((a, b) => new Date(b.time) - new Date(a.time));
+
+            messageRenderer.lastSenderId = firstVisibleSenderId;
+
+            let html = '';
+            let lastDate = null;
+
+            sorted.forEach(msg => {
+                const msgDate = new Date(msg.time).toLocaleDateString();
+
+                if (lastDate && msgDate !== lastDate) {
+                    html = this.getDateSeparatorHtml(msgDate) + html;
+                    messageRenderer.resetGrouping();
+                }
+
+                lastDate = msgDate;
+                html = messageRenderer.renderMessage(msg, isGroup) + html;
+            });
+
+            container.insertAdjacentHTML('afterbegin', html);
+
+            const newScrollHeight = container.scrollHeight;
+            container.scrollTop = newScrollHeight - scrollHeight;
+        },
+
+        appendSingleMessage(msg, isGroup = false) {
+            const container = document.getElementById('messagesArea');
+
+            const lastMsg = this.messages.length > 1 ? this.messages[this.messages.length - 2] : null;
+            const msgDate = new Date(msg.time).toLocaleDateString();
+
+            if (!lastMsg || new Date(lastMsg.time).toLocaleDateString() !== msgDate) {
+                this.appendDateSeparator(msgDate);
+                messageRenderer.resetGrouping();
+            }
+
+            container.insertAdjacentHTML('beforeend', messageRenderer.renderMessage(msg, isGroup));
+            this.scrollToBottom();
+        },
+
+        getDateSeparatorHtml(dateStr) {
+            const date = new Date(dateStr);
+            const today = new Date();
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+
+            let text = dateStr;
+            if (date.toDateString() === today.toDateString()) text = 'Today';
+            else if (date.toDateString() === yesterday.toDateString()) text = 'Yesterday';
+
+            return `<div class="date-separator"><span>${text}</span></div>`;
+        },
+
+        appendDateSeparator(dateStr) {
+            const container = document.getElementById('messagesArea');
+            container.insertAdjacentHTML('beforeend', this.getDateSeparatorHtml(dateStr));
+        },
+
+        async sendMessage() {
+            const input = document.getElementById('messageInput');
+            const text = input.value.trim();
+
+            if ((!text && !this.selectedFiles.length) || !this.activeConversationId) return;
+
+            const btn = document.getElementById('sendBtn');
+            btn.disabled = true;
+            input.value = '';
+            input.style.height = 'auto';
+
+            this.stopTyping();
+
+            const tempId = 'temp-' + Date.now();
+            const now = new Date().toISOString();
+
+            const conv = this.conversations.find(c => c.id === this.activeConversationId);
+            const isGroup = conv?.isGroup || conv?.IsGroup || false;
+
+            const newMsg = {
+                id: tempId,
+                tempId: tempId,
+                SenderId: CHAT_CONFIG.currentUserId,
+                SenderName: CHAT_CONFIG.currentUserName,
+                SenderAvatar: null,
+                fromUser: true,
+                text: text,
+                time: now,
+                isRead: false,
+                delivered: false,
+                filesUrl: this.selectedFiles.map(file => URL.createObjectURL(file))
+            };
+
+            this.messages.push(newMsg);
+            this.appendSingleMessage(newMsg, isGroup);
+
+            conv.lastMessage = text || '📎 Attachment';
+            conv.lastMessageTime = now;
+            conv.isLastMessageFromMe = true;
+            conv.lastMessageDelivered = false;
+            conv.lastMessageRead = false;
+            this.conversations = this.conversations.filter(c => c.id !== this.activeConversationId);
+            this.conversations.unshift(conv);
+            this.renderConversations();
+
+            const filesToUpload = [...this.selectedFiles];
+            this.selectedFiles = [];
+            this.updateSelectedFilesUI();
+
+            try {
+                const formData = new FormData();
+                formData.append('conversationId', this.activeConversationId);
+                formData.append('text', text);
+                filesToUpload.forEach(file => formData.append('files', file));
+
+                const response = await fetch(CHAT_CONFIG.urls.sendMessage, {
+                    method: 'POST',
+                    headers: {
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value
+                    },
+                    body: formData
+                });
+
+                if (!response.ok) throw new Error('Upload failed');
+
+                const result = await response.json();
+                console.log('Message sent successfully:', result);
+
+                if (result.success) {
+                    // Update the temp message with real ID and file URLs
+                    this.updateTempMessageToReal(result.messageId, result.filesUrl, tempId);
+
+                    // Store mapping for future reference
+                    this.tempToRealIdMap.set(tempId, result.messageId);
+
+                    // Update conversation with real message ID
+                    conv.lastMessageId = result.messageId;
+                } else {
+                    throw new Error(result.error || 'Unknown error');
+                }
+            } catch (err) {
+                console.error("Send failed:", err);
+                const el = document.querySelector(`.message-wrapper[data-temp-id="${tempId}"] .checkmark`);
+                if (el) {
+                    el.classList.add('failed');
+                    el.title = 'Failed to send';
+                }
+            } finally {
+                btn.disabled = false;
+            }
+        },
+
+        stopTyping() {
+            if (this.typingStopTimeout) {
+                clearTimeout(this.typingStopTimeout);
+                this.typingStopTimeout = null;
+            }
+            if (this.activeConversationId && this.connection?.state === signalR.HubConnectionState.Connected) {
+                this.connection.invoke("StopTyping", this.activeConversationId);
+            }
+        },
+
+        // CRITICAL FIX: updateTempMessageToReal with pending status handling
+        updateTempMessageToReal(realId, filesUrl, tempId) {
+            const tempMsg = this.messages.find(m => m.tempId === tempId);
+            if (!tempMsg) {
+                console.log(`Could not find temp message with ID ${tempId}`);
+                return;
+            }
+
+            const realIdStr = String(realId);
+
+            // Update message object
+            tempMsg.id = realId;
+            tempMsg.filesUrl = filesUrl || [];
+            delete tempMsg.tempId;
+
+            // Apply any pending status updates that arrived before the message was confirmed
+            const pendingStatus = this.pendingStatusUpdates.get(realId);
+            if (pendingStatus) {
+                if (pendingStatus.delivered) tempMsg.delivered = true;
+                if (pendingStatus.read) tempMsg.isRead = true;
+                this.pendingStatusUpdates.delete(realId);
+            }
+
+            // Update DOM element
+            const el = document.querySelector(`.message-wrapper[data-temp-id="${tempId}"]`);
+            if (el) {
+                el.dataset.id = realIdStr;
+                el.removeAttribute('data-temp-id');
+
+                // Update file URLs if present
+                if (filesUrl && filesUrl.length > 0) {
+                    const filesContainer = el.querySelector('.message-files');
+                    if (filesContainer) {
+                        filesContainer.innerHTML = messageRenderer.renderFiles(filesUrl);
+                    }
+                }
+
+                // Update status UI
+                const status = tempMsg.isRead ? 'read' : (tempMsg.delivered ? 'delivered' : 'sent');
+                this.updateMessageStatusUI(realIdStr, status);
+
+                // Update delete button onclick to use real ID
+                const deleteBtn = el.querySelector('.message-action-btn.delete');
+                if (deleteBtn) {
+                    deleteBtn.setAttribute('onclick', `chatApp.deleteMessage('${realIdStr}')`);
+                }
+
+                console.log(`Updated temp message ${tempId} to real ID ${realIdStr}`);
+            }
+        },
+
+        async deleteMessage(messageId) {
+            const messageIdStr = String(messageId);
+            let realId = messageIdStr;
+
+            // Check if this is a temp ID that has been mapped to a real ID
+            if (this.tempToRealIdMap.has(messageIdStr)) {
+                realId = String(this.tempToRealIdMap.get(messageIdStr));
+            }
+
+            if (!confirm('Are you sure you want to delete this message?')) return;
+
+            try {
+                const response = await fetch(CHAT_CONFIG.urls.deleteMessage, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value
+                    },
+                    body: `messageId=${realId}`
+                });
+
+                if (!response.ok) throw new Error('Failed to delete');
+
+                this.messages = this.messages.filter(m => String(m.id) !== realId && String(m.tempId) !== messageIdStr);
+                const el = document.querySelector(`.message-wrapper[data-id="${realId}"]`) ||
+                          document.querySelector(`.message-wrapper[data-temp-id="${messageIdStr}"]`);
+                if (el) el.remove();
+            } catch (error) {
+                console.error('Error deleting message:', error);
+                alert('Failed to delete message');
+            }
+        },
+
+        async showMessageInfo(messageId, event) {
+            if (event) event.stopPropagation();
+
+            console.log(`showMessageInfo(${messageId})`);
+
+            const messageIdStr = String(messageId);
+
+            // If it's a temp ID, try to get the real ID from mapping
+            let realId = messageIdStr;
+            if (this.tempToRealIdMap.has(messageIdStr)) {
+                realId = String(this.tempToRealIdMap.get(messageIdStr));
+                console.log(`Using mapped real ID ${realId} for temp ID ${messageIdStr}`);
+            }
+
+            try {
+                const response = await fetch(CHAT_CONFIG.urls.messageStatus, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value
+                    },
+                    body: `messageId=${realId}`
+                });
+
+                if (!response.ok) throw new Error('Failed to load status');
+                const statuses = await response.json();
+                console.log("Message status response:", statuses);
+                this.renderMessageInfo(realId, statuses);
+            } catch (error) {
+                console.error('Error loading message info:', error);
+                alert('Failed to load message info');
+            }
+        },
+
+        // CRITICAL FIX: renderMessageInfo with MessageStatusEnum handling
+        renderMessageInfo(messageId, statuses) {
+            console.log(`renderMessageInfo(${messageId})`, statuses);
+
+            const modal = document.getElementById('messageInfoModal');
+            const body = document.getElementById('messageInfoBody');
+
+            // CRITICAL FIX: Validate that statuses is an array
+            if (!Array.isArray(statuses)) {
+                console.error("statuses is not an array:", statuses);
+                body.innerHTML = '<div class="message-preview">No status information available</div>';
+                modal.classList.add('active');
+                return;
+            }
+
+            const msg = this.messages.find(m => String(m.id) === String(messageId));
+            const preview = msg ? (msg.text || (msg.filesUrl?.length > 0 ? '📎 Attachment' : '')) : 'Message';
+
+            // Group by status using MessageStatusEnum values
+            // 0 = None/Sent, 1 = Delivered, 2 = Read
+            const grouped = {
+                read: [],
+                delivered: [],
+                pending: []
+            };
+
+            statuses.forEach(s => {
+                // Handle both PascalCase (C#) and camelCase (JS) property names
+                // C# enums serialize as numbers by default: 0=None, 1=Delivered, 2=Read
+                const statusValue = s.status !== undefined ? s.status : s.Status;
+
+                // Parse as integer if it's a number or numeric string
+                const statusNum = parseInt(statusValue);
+
+                if (statusNum === 2 || statusValue === 'Read' || statusValue === 'read') {
+                    grouped.read.push(s);
+                } else if (statusNum === 1 || statusValue === 'Delivered' || statusValue === 'delivered') {
+                    grouped.delivered.push(s);
+                } else {
+                    // 0, null, undefined, or unknown goes to pending
+                    grouped.pending.push(s);
+                }
+            });
+
+            console.log("Grouped statuses:", grouped);
+
+            let html = `<div class="message-preview">${messageRenderer.escapeHtml(preview.substring(0, 100))}${preview.length > 100 ? '...' : ''}</div>`;
+
+            if (grouped.read.length > 0) {
+                html += `
+                    <div class="status-section">
+                        <div class="status-title">Read by (${grouped.read.length})</div>
+                        <div class="status-list">
+                            ${grouped.read.map(s => this.renderStatusItem(s, 'read')).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (grouped.delivered.length > 0) {
+                html += `
+                    <div class="status-section">
+                        <div class="status-title">Delivered to (${grouped.delivered.length})</div>
+                        <div class="status-list">
+                            ${grouped.delivered.map(s => this.renderStatusItem(s, 'delivered')).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (grouped.pending.length > 0) {
+                html += `
+                    <div class="status-section">
+                        <div class="status-title">Pending (${grouped.pending.length})</div>
+                        <div class="status-list">
+                            ${grouped.pending.map(s => this.renderStatusItem(s, 'pending')).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Show message if no statuses found
+            if (grouped.read.length === 0 && grouped.delivered.length === 0 && grouped.pending.length === 0) {
+                html += '<div class="status-section"><div class="status-title">No status information available</div></div>';
+            }
+
+            body.innerHTML = html;
+            modal.classList.add('active');
+            console.log('Message info modal opened');
+        },
+
+        // CRITICAL FIX: Added missing renderStatusItem method with proper null safety
+        renderStatusItem(status, type) {
+            // Handle both PascalCase (C#) and camelCase (JS) property names with null safety
+            const username = status?.username ?? status?.Username ?? 'Unknown';
+            const avatarUrl = status?.avatarUrl ?? status?.AvatarUrl ?? null;
+            const updatedAt = status?.updatedAt ?? status?.UpdatedAt ?? null;
+
+            // CRITICAL FIX: Fixed URL encoding - removed space after name=
+            const avatarSrc = avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(username)}&background=random`;
+
+            return `
+                <div class="status-item">
+                    <img src="${avatarSrc}"
+                         class="status-avatar" alt="${username}"
+                         onerror="this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(username)}&background=random'">
+                    <div class="status-details">
+                        <div class="status-name">${username}</div>
+                        ${updatedAt ? `<div class="status-time">${messageRenderer.formatDateTime(updatedAt)}</div>` : ''}
+                    </div>
+                    <span class="status-badge ${type}">${type}</span>
+                </div>
+            `;
+        },
+
+        handleFileSelect(e) {
+            const files = Array.from(e.target.files);
+            const maxSize = 50 * 1024 * 1024;
+
+            const validFiles = files.filter(file => {
+                if (file.size > maxSize) {
+                    alert(`File ${file.name} is too large. Max size is 50MB.`);
+                    return false;
+                }
+                return true;
+            });
+
+            this.selectedFiles = [...this.selectedFiles, ...validFiles];
+            this.updateSelectedFilesUI();
+            e.target.value = '';
+        },
+
+        updateSelectedFilesUI() {
+            const container = document.getElementById('selectedFiles');
+            const sendBtn = document.getElementById('sendBtn');
+
+            if (!this.selectedFiles.length) {
+                container.style.display = 'none';
+                container.innerHTML = '';
+                return;
+            }
+
+            container.style.display = 'flex';
+            container.innerHTML = this.selectedFiles.map((file, index) => {
+                const isImage = file.type.startsWith('image/');
+                return `
+                    <div class="selected-file">
+                        ${isImage ? `<img src="${URL.createObjectURL(file)}" alt="${file.name}">`
+                                  : `<div class="selected-file-icon"><i class="fas ${fileUtils.getIcon(file.name)}"></i></div>`}
+                        <button class="remove-file" onclick="chatApp.removeSelectedFile(${index})" title="Remove">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                `;
+            }).join('');
+
+            const hasText = document.getElementById('messageInput').value.trim().length > 0;
+            sendBtn.disabled = !hasText && !this.selectedFiles.length;
+        },
+
+        removeSelectedFile(index) {
+            this.selectedFiles.splice(index, 1);
+            this.updateSelectedFilesUI();
+        },
+
+        autoResize(textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = Math.min(textarea.scrollHeight, 100) + 'px';
+
+            if (this.activeConversationId && this.connection?.state === signalR.HubConnectionState.Connected) {
+                this.connection.invoke("Typing", this.activeConversationId);
+
+                if (this.typingStopTimeout) {
+                    clearTimeout(this.typingStopTimeout);
+                }
+
+                this.typingStopTimeout = setTimeout(() => {
+                    if (this.connection?.state === signalR.HubConnectionState.Connected) {
+                        this.connection.invoke("StopTyping", this.activeConversationId);
+                    }
+                }, 3000);
+            }
+        },
+
+        handleKeyDown(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                this.sendMessage();
+            }
+        },
+
+        scrollToBottom() {
+            const container = document.getElementById('messagesArea');
+            container.scrollTop = container.scrollHeight;
+        },
+
+        toggleSidebar() {
+            document.getElementById('chatSidebar').classList.toggle('open');
+        },
+
+        setupEventListeners() {
+            document.getElementById('searchInput').addEventListener('input', (e) => {
+                const term = e.target.value.toLowerCase();
+                document.querySelectorAll('.conversation-item').forEach(item => {
+                    const name = item.querySelector('.conversation-name').textContent.toLowerCase();
+                    item.style.display = name.includes(term) ? 'flex' : 'none';
+                });
+            });
+
+            document.getElementById('fileInput').addEventListener('change', (e) => this.handleFileSelect(e));
+
+            document.getElementById('messageInput').addEventListener('input', function() {
+                const sendBtn = document.getElementById('sendBtn');
+                const hasText = this.value.trim().length > 0;
+                sendBtn.disabled = !hasText && chatApp.selectedFiles.length === 0;
+            });
+
+            // CRITICAL FIX: Add delegated click handler for message status icons
+            document.addEventListener('click', (e) => {
+                // Find closest message-status element
+                const statusEl = e.target.closest('.message-status');
+                if (statusEl) {
+                    const wrapper = statusEl.closest('.message-wrapper');
+                    if (wrapper) {
+                        const messageId = wrapper.dataset.id || wrapper.dataset.tempId;
+                        if (messageId) {
+                            e.stopPropagation();
+                            console.log(`Status icon clicked for message ${messageId}`);
+                            this.showMessageInfo(messageId, e);
+                        }
+                    }
+                }
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    chatModals.closeFilePreview();
+                    chatModals.closeMessageInfo();
+                }
+            });
+        },
+
+        // CRITICAL FIX: safeMarkDelivered with consistent key format and type conversion
+        async safeMarkDelivered(messageId, conversationId) {
+            const messageIdStr = String(messageId);
+            const convIdStr = String(conversationId);
+            const key = `${convIdStr}-${messageIdStr}`;
+
+            if (this.deliveredMessages.has(key)) {
+                console.log(`safeMarkDelivered: Already marked ${key}`);
+                return;
+            }
+
+            this.deliveredMessages.add(key);
+            try {
+                console.log(`safeMarkDelivered: Marking message ${messageIdStr} in conv ${convIdStr}`);
+                await this.connection.invoke("MarkMessagesAsDelivered",
+                    parseInt(messageId),
+                    parseInt(conversationId)
+                );
+                console.log(`safeMarkDelivered: Success for ${key}`);
+            } catch (err) {
+                console.error(`safeMarkDelivered failed for ${key}:`, err);
+                this.deliveredMessages.delete(key);
+            }
+        },
+
+        // CRITICAL FIX: safeMarkRead with consistent key format and type conversion
+        async safeMarkRead(messageId, conversationId) {
+            const messageIdStr = String(messageId);
+            const convIdStr = String(conversationId);
+            const key = `${convIdStr}-${messageIdStr}`;
+
+            if (this.readMessages.has(key)) {
+                console.log(`safeMarkRead: Already marked ${key}`);
+                return;
+            }
+
+            this.readMessages.add(key);
+            try {
+                console.log(`safeMarkRead: Marking message ${messageIdStr} in conv ${convIdStr}`);
+                await this.connection.invoke("MarkMessageAsRead",
+                    parseInt(messageId),
+                    parseInt(conversationId)
+                );
+                console.log(`safeMarkRead: Success for ${key}`);
+            } catch (err) {
+                console.error(`safeMarkRead failed for ${key}:`, err);
+                this.readMessages.delete(key);
+            }
+        }
+    };
+
+    document.addEventListener('DOMContentLoaded', () => chatApp.init());
+</script>

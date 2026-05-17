@@ -1,0 +1,21 @@
+﻿<main class="chat-main" id="chatMain">
+    <!-- Empty State -->
+    <div class="chat-placeholder" id="chatPlaceholder">
+        <i class="fas fa-comments" style="font-size: 64px; margin-bottom: 20px; opacity: 0.5;"></i>
+        <h3>WhatsApp Web</h3>
+        <p>Select a chat to start messaging</p>
+    </div>
+
+    <!-- Active Chat -->
+    <div class="active-chat" id="activeChat" style="display: none; flex-direction: column; height: 100%;">
+
+        @Html.Partial("_ChatHeader")
+
+        <div class="messages-area" id="messagesArea"></div>
+
+        <!-- Typing indicator moved here, above input area -->
+        @Html.Partial("_ChatTypingIndicator")
+
+        @Html.Partial("_ChatInputArea")
+    </div>
+</main>

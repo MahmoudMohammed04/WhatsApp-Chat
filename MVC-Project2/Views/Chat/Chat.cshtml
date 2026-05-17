@@ -1,0 +1,21 @@
+﻿@using System.Security.Claims
+@{
+    ViewBag.Title = "Chat";
+    Layout = "~/Views/Shared/_LayoutMain.cshtml";
+    ViewBag.ActiveMenu = "Chat";
+}
+
+@section Styles {
+    @Html.Partial("_ChatStyles")
+}
+
+<div class="chat-page" id="chatApp">
+    @Html.Partial("_ChatSidebar")
+    @Html.Partial("_ChatMainArea")
+</div>
+
+@Html.Partial("_ChatModals")
+
+@section Scripts {
+    @Html.Partial("_ChatScripts")
+}

@@ -1,0 +1,1143 @@
+﻿@using MVC_Project2.ViewModels.Profile
+@model ProtofolioViewModel
+
+@{
+    ViewBag.Title = "My Portfolio";
+    Layout = "~/Views/Profile/_LayoutProfile.cshtml";
+    ViewBag.ActiveProfileMenu = "Portfolio";
+}
+
+@section PageStyles {
+    <style>
+        .portfolio-gallery {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+        }
+
+        .portfolio-card {
+            background: rgba(30, 41, 59, 0.8);
+            border-radius: 16px;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+        }
+
+            .portfolio-card:hover {
+                transform: translateY(-5px);
+                box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            }
+
+        .portfolio-image {
+            width: 100%;
+            aspect-ratio: 4/3;
+            object-fit: cover;
+        }
+
+        .portfolio-info {
+            padding: 1.5rem;
+        }
+
+        .portfolio-name {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .portfolio-desc {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-bottom: 1rem;
+            line-height: 1.5;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .portfolio-tags {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .tag {
+            padding: 0.25rem 0.75rem;
+            background: rgba(99, 102, 241, 0.1);
+            border-radius: 50px;
+            font-size: 0.75rem;
+            color: var(--primary);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: var(--text-muted);
+        }
+
+            .empty-state i {
+                font-size: 4rem;
+                margin-bottom: 1rem;
+                opacity: 0.5;
+            }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            z-index: 2000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+            .modal-overlay.active {
+                display: flex;
+                opacity: 1;
+            }
+
+        .modal-container {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            border-radius: 24px;
+            width: 100%;
+            max-width: 600px;
+            max-height: 90vh;
+            overflow: hidden;
+            transform: scale(0.9) translateY(20px);
+            transition: transform 0.3s ease;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        .modal-overlay.active .modal-container {
+            transform: scale(1) translateY(0);
+        }
+
+        .modal-header {
+            padding: 1.5rem 2rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+            .modal-title i {
+                color: var(--primary);
+            }
+
+        .modal-close {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.05);
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+            .modal-close:hover {
+                background: rgba(239, 68, 68, 0.2);
+                color: #ef4444;
+                transform: rotate(90deg);
+            }
+
+        .modal-body {
+            padding: 2rem;
+            overflow-y: auto;
+            max-height: calc(90vh - 140px);
+        }
+
+        /* Image Upload Area */
+        .image-upload-area {
+            border: 2px dashed var(--border);
+            border-radius: 16px;
+            padding: 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(15, 23, 42, 0.3);
+            margin-bottom: 1.5rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+            .image-upload-area:hover {
+                border-color: var(--primary);
+                background: rgba(99, 102, 241, 0.05);
+            }
+
+            .image-upload-area.dragover {
+                border-color: var(--primary);
+                background: rgba(99, 102, 241, 0.1);
+            }
+
+            .image-upload-area.has-image {
+                border: none;
+                padding: 0;
+                background: transparent;
+            }
+
+        .upload-placeholder {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .upload-icon {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: rgba(99, 102, 241, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--primary);
+            font-size: 1.5rem;
+        }
+
+        .upload-text {
+            font-weight: 600;
+        }
+
+        .upload-hint {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+        }
+
+        .image-preview {
+            width: 100%;
+            aspect-ratio: 16/9;
+            object-fit: cover;
+            border-radius: 12px;
+            display: none;
+        }
+
+            .image-preview.active {
+                display: block;
+            }
+
+        .change-image-btn {
+            position: absolute;
+            bottom: 1rem;
+            right: 1rem;
+            padding: 0.5rem 1rem;
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 0.875rem;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            gap: 0.5rem;
+            transition: all 0.3s ease;
+        }
+
+        .image-upload-area.has-image .change-image-btn {
+            display: flex;
+        }
+
+        .change-image-btn:hover {
+            background: var(--primary);
+            border-color: var(--primary);
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        /* Form Styles */
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            color: var(--text-primary);
+            font-size: 0.9rem;
+        }
+
+        .form-input,
+        .form-textarea {
+            width: 100%;
+            padding: 0.875rem 1rem;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+            font-family: inherit;
+        }
+
+            .form-input:focus,
+            .form-textarea:focus {
+                outline: none;
+                border-color: var(--primary);
+                box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+            }
+
+            .form-input::placeholder,
+            .form-textarea::placeholder {
+                color: var(--text-muted);
+            }
+
+        .form-textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        /* Tag Search Styles - MATCHING PROFILE PATTERN */
+        .tag-search-container {
+            position: relative;
+            z-index: 100;
+        }
+
+        .tag-search-input {
+            width: 100%;
+            padding: 0.875rem 1rem;
+            padding-left: 2.5rem;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+
+            .tag-search-input:focus {
+                outline: none;
+                border-color: var(--primary);
+                box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+            }
+
+        .tag-search-icon {
+            position: absolute;
+            left: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+        }
+
+        .tag-dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            margin-top: 0.5rem;
+            background: rgba(30, 41, 59, 0.98);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            border-radius: 12px;
+            max-height: 250px;
+            overflow-y: auto;
+            z-index: 1000;
+            display: none;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+        }
+
+            .tag-dropdown.active {
+                display: block;
+                animation: slideDown 0.2s ease;
+            }
+
+        @@keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .tag-option {
+            padding: 0.75rem 1rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.02);
+        }
+
+            .tag-option:last-child {
+                border-bottom: none;
+            }
+
+            .tag-option:hover {
+                background: rgba(99, 102, 241, 0.15);
+                padding-left: 1.25rem;
+            }
+
+            .tag-option.selected {
+                background: rgba(99, 102, 241, 0.25);
+                color: var(--primary);
+            }
+
+        .tag-option-check {
+            margin-left: auto;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .tag-option.selected .tag-option-check {
+            opacity: 1;
+        }
+
+        .no-results {
+            padding: 2rem;
+            text-align: center;
+            color: var(--text-muted);
+        }
+
+            .no-results i {
+                font-size: 2rem;
+                margin-bottom: 0.5rem;
+                display: block;
+            }
+
+        /* Selected Tags Display - MATCHING PROFILE PATTERN */
+        .selected-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 1rem;
+            min-height: 40px;
+            padding: 0.5rem;
+            background: rgba(15, 23, 42, 0.3);
+            border-radius: 12px;
+            border: 1px dashed var(--border);
+        }
+
+            .selected-tags:empty::before {
+                content: 'No tags selected. Search above to add categories.';
+                color: var(--text-muted);
+                font-size: 0.875rem;
+                font-style: italic;
+            }
+
+        .selected-tag {
+            padding: 0.375rem 0.875rem;
+            background: var(--primary);
+            color: white;
+            border-radius: 50px;
+            font-size: 0.875rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            animation: popIn 0.3s ease;
+        }
+
+        @@keyframes popIn {
+            from {
+                transform: scale(0);
+                opacity: 0;
+            }
+
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .selected-tag .remove {
+            cursor: pointer;
+            opacity: 0.7;
+            transition: opacity 0.2s;
+        }
+
+            .selected-tag .remove:hover {
+                opacity: 1;
+            }
+
+        /* Modal Footer */
+        .modal-footer {
+            padding: 1.5rem 2rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            justify-content: flex-end;
+            gap: 1rem;
+        }
+
+        .btn-secondary {
+            padding: 0.75rem 1.5rem;
+            background: transparent;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--text-secondary);
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+            .btn-secondary:hover {
+                border-color: var(--text-primary);
+                color: var(--text-primary);
+                background: rgba(255, 255, 255, 0.05);
+            }
+
+        .btn-primary-modal {
+            padding: 0.75rem 1.5rem;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+            .btn-primary-modal:hover:not(:disabled) {
+                transform: translateY(-2px);
+                box-shadow: 0 10px 30px rgba(99, 102, 241, 0.4);
+            }
+
+            .btn-primary-modal:disabled {
+                opacity: 0.6;
+                cursor: not-allowed;
+            }
+
+        /* Delete button on cards */
+        .portfolio-delete {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: rgba(239, 68, 68, 0.9);
+            border: none;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: all 0.3s ease;
+            z-index: 10;
+        }
+
+        .portfolio-card:hover .portfolio-delete {
+            opacity: 1;
+        }
+
+        .portfolio-delete:hover {
+            transform: scale(1.1);
+            background: #ef4444;
+        }
+
+        /* Loading spinner */
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            display: inline-block;
+            margin-right: 0.5rem;
+        }
+
+        @@keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @@media (max-width: 900px) {
+            .portfolio-gallery {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @@media (max-width: 600px) {
+            .portfolio-gallery {
+                grid-template-columns: 1fr;
+            }
+
+            .modal-container {
+                max-height: 100vh;
+                border-radius: 0;
+            }
+
+            .modal-body {
+                max-height: calc(100vh - 140px);
+            }
+        }
+    </style>
+}
+
+<div class="content-card fade-in">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="fas fa-images"></i>
+            All Projects
+        </h3>
+        <button class="btn-edit" onclick="openAddProjectModal()">
+            <i class="fas fa-plus"></i>
+            Add Project
+        </button>
+    </div>
+
+    <div class="portfolio-gallery" id="portfolioGallery">
+        @if (Model.Projects != null && Model.Projects.Any())
+        {
+            foreach (var project in Model.Projects)
+            {
+                <div class="portfolio-card" data-id="@project.Id">
+                    <button class="portfolio-delete" onclick="deleteProject(@project.Id)" title="Delete project">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                    <img src="@(project.Image ?? "https://via.placeholder.com/600x450/1e293b/64748b?text=No+Image")"
+                         class="portfolio-image"
+                         alt="@project.Name"
+                         onerror="this.src='https://via.placeholder.com/600x450/1e293b/64748b?text=No+Image'">
+                    <div class="portfolio-info">
+                        <div class="portfolio-name">@project.Name</div>
+                        <div class="portfolio-desc">@project.Description</div>
+                        <div class="portfolio-tags">
+                            @if (project.Category != null)
+                            {
+                                foreach (var cat in project.Category.Take(3))
+                                {
+                                    <span class="tag">@cat.Name</span>
+                                }
+                                @if (project.Category.Count > 3)
+                                {
+                                    <span class="tag">+@(project.Category.Count - 3)</span>
+                                }
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="empty-state" style="grid-column: 1 / -1;">
+                <i class="fas fa-folder-open"></i>
+                <h3>No projects yet</h3>
+                <p>Click "Add Project" to showcase your work</p>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Add Project Modal -->
+<div class="modal-overlay" id="addProjectModal">
+    <div class="modal-container">
+        <div class="modal-header">
+            <h3 class="modal-title">
+                <i class="fas fa-plus-circle"></i>
+                Add New Project
+            </h3>
+            <button class="modal-close" onclick="closeAddProjectModal()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body">
+            <!-- Image Upload -->
+            <div class="image-upload-area" id="imageUploadArea">
+                <div class="upload-placeholder" id="uploadPlaceholder">
+                    <div class="upload-icon">
+                        <i class="fas fa-image"></i>
+                    </div>
+                    <div class="upload-text">Click to upload project image</div>
+                    <div class="upload-hint">JPG, PNG or GIF (max. 5MB)</div>
+                </div>
+                <img id="projectImagePreview" class="image-preview" alt="Project preview">
+                <button type="button" class="change-image-btn" id="changeImageBtn" onclick="event.stopPropagation(); document.getElementById('projectImageInput').click()">
+                    <i class="fas fa-camera"></i>
+                    Change Image
+                </button>
+            </div>
+            <input type="file" id="projectImageInput" class="file-input" accept="image/*" onchange="handleProjectImageSelect(event)">
+
+            <!-- Project Title -->
+            <div class="form-group">
+                <label class="form-label">Project Title <span style="color: #ef4444;">*</span></label>
+                <input type="text" class="form-input" id="projectTitle" placeholder="Enter project title">
+            </div>
+
+            <!-- Project Description -->
+            <div class="form-group">
+                <label class="form-label">Description <span style="color: #ef4444;">*</span></label>
+                <textarea class="form-textarea" id="projectDescription" placeholder="Describe your project..."></textarea>
+            </div>
+
+            <!-- Categories - MATCHING PROFILE PATTERN -->
+            <div class="form-group">
+                <label class="form-label">Categories</label>
+                <div class="tag-search-container" id="tagsDropdownContainer">
+                    <i class="fas fa-search tag-search-icon"></i>
+                    <input type="text"
+                           class="tag-search-input"
+                           id="tagSearchInput"
+                           placeholder="Search for categories..."
+                           autocomplete="off">
+
+                    <!-- Dropdown Results -->
+                    <div class="tag-dropdown" id="tagDropdown">
+                        <!-- Options will be populated by JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Selected Tags -->
+                <div class="selected-tags" id="selectedTags">
+                    <!-- Selected tags appear here -->
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-secondary" onclick="closeAddProjectModal()">Cancel</button>
+            <button class="btn-primary-modal" id="saveProjectBtn" onclick="saveProject()">
+                <i class="fas fa-save" style="margin-right: 0.5rem;"></i>
+                Save Project
+            </button>
+        </div>
+    </div>
+</div>
+
+@section PageScripts {
+    <script>
+        // Categories from database - EXACT SAME PATTERN AS PROFILE
+        const availableCategories = @Html.Raw(Json.Serialize(ViewBag.Categories));
+
+        let selectedCategories = [];
+        let currentSearchTerm = '';
+        let projectImageFile = null;
+        let isSaving = false;
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            setupDropdown();
+            setupImageUploadArea();
+        });
+
+        // EXACT SAME DROPDOWN SETUP AS PROFILE
+        function setupDropdown() {
+            const container = document.getElementById('tagsDropdownContainer');
+            const input = document.getElementById('tagSearchInput');
+            const dropdown = document.getElementById('tagDropdown');
+
+            // Search input event
+            input.addEventListener('input', function(e) {
+                currentSearchTerm = e.target.value.trim().toLowerCase();
+                renderDropdown();
+            });
+
+            // Open dropdown on focus
+            input.addEventListener('focus', function() {
+                renderDropdown();
+            });
+
+            // Prevent dropdown from closing when clicking inside
+            dropdown.addEventListener('click', function(e) {
+                e.stopPropagation();
+            });
+
+            // Close dropdown when clicking outside
+            document.addEventListener('click', function(e) {
+                if (!container.contains(e.target)) {
+                    dropdown.classList.remove('active');
+                }
+            });
+        }
+
+        // EXACT SAME RENDER DROPDOWN AS PROFILE
+        function renderDropdown() {
+            const dropdown = document.getElementById('tagDropdown');
+
+            // Filter categories based on search term and exclude already selected
+            let filtered = availableCategories.filter(cat =>
+                !selectedCategories.find(s => s.id === cat.id)
+            );
+
+            // Apply search filter if there's a search term
+            if (currentSearchTerm.length > 0) {
+                filtered = filtered.filter(cat =>
+                    cat.name.toLowerCase().includes(currentSearchTerm)
+                );
+            }
+
+            if (filtered.length === 0) {
+                dropdown.innerHTML = `
+                    <div class="no-results">
+                        <i class="fas fa-search"></i>
+                        <div>${currentSearchTerm ? 'No categories found matching "' + currentSearchTerm + '"' : 'No more categories available'}</div>
+                    </div>
+                `;
+            } else {
+                dropdown.innerHTML = filtered.map(cat => `
+                    <div class="tag-option" onclick="selectCategory(${cat.id}, '${escapeJsString(cat.name)}')">
+                        <i class="fas fa-tag" style="color: var(--text-muted);"></i>
+                        <span style="flex: 1;">${highlightMatch(cat.name)}</span>
+                        <i class="fas fa-plus" style="color: var(--primary);"></i>
+                    </div>
+                `).join('');
+            }
+
+            dropdown.classList.add('active');
+        }
+
+        // EXACT SAME HELPER FUNCTIONS AS PROFILE
+        function highlightMatch(text) {
+            if (!currentSearchTerm) return text;
+            const regex = new RegExp(`(${currentSearchTerm})`, 'gi');
+            return text.replace(regex, '<span style="color: var(--primary); font-weight: 600;">$1</span>');
+        }
+
+        function escapeJsString(str) {
+            return str.replace(/'/g, "\\'").replace(/"/g, '\\"');
+        }
+
+        function selectCategory(id, name) {
+            // Check if already selected
+            if (!selectedCategories.find(c => c.id === id)) {
+                selectedCategories.push({ id: id, name: name });
+                renderSelectedTags();
+
+                // Clear search and re-render dropdown
+                currentSearchTerm = '';
+                document.getElementById('tagSearchInput').value = '';
+                renderDropdown();
+            }
+        }
+
+        function removeCategory(id) {
+            selectedCategories = selectedCategories.filter(c => c.id !== id);
+            renderSelectedTags();
+            renderDropdown();
+        }
+
+        function renderSelectedTags() {
+            const container = document.getElementById('selectedTags');
+
+            if (selectedCategories.length === 0) {
+                container.innerHTML = '';
+            } else {
+                container.innerHTML = selectedCategories.map(cat => `
+                    <span class="selected-tag">
+                        ${cat.name}
+                        <i class="fas fa-times remove" onclick="removeCategory(${cat.id})"></i>
+                    </span>
+                `).join('');
+            }
+        }
+
+        // Image Upload Functions
+        function setupImageUploadArea() {
+            const uploadArea = document.getElementById('imageUploadArea');
+
+            uploadArea.addEventListener('click', function(e) {
+                if (!uploadArea.classList.contains('has-image') || e.target === uploadArea || e.target.closest('.upload-placeholder')) {
+                    document.getElementById('projectImageInput').click();
+                }
+            });
+
+            setupImageDragDrop();
+        }
+
+        function setupImageDragDrop() {
+            const uploadArea = document.getElementById('imageUploadArea');
+
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                uploadArea.addEventListener(eventName, preventDefaults, false);
+            });
+
+            function preventDefaults(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                uploadArea.addEventListener(eventName, () => {
+                    uploadArea.classList.add('dragover');
+                });
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                uploadArea.addEventListener(eventName, () => {
+                    uploadArea.classList.remove('dragover');
+                });
+            });
+
+            uploadArea.addEventListener('drop', (e) => {
+                const dt = e.dataTransfer;
+                const files = dt.files;
+                if (files.length) processProjectImage(files[0]);
+            });
+        }
+
+        function handleProjectImageSelect(event) {
+            const file = event.target.files[0];
+            if (file) processProjectImage(file);
+        }
+
+        function processProjectImage(file) {
+            if (!file.type.startsWith('image/')) {
+                alert('Please upload an image file');
+                return;
+            }
+
+            if (file.size > 5 * 1024 * 1024) {
+                alert('File size must be less than 5MB');
+                return;
+            }
+
+            projectImageFile = file;
+
+            // Show preview immediately
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const preview = document.getElementById('projectImagePreview');
+                preview.src = e.target.result;
+                preview.classList.add('active');
+                document.getElementById('uploadPlaceholder').style.display = 'none';
+                document.getElementById('imageUploadArea').classList.add('has-image');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Modal Functions
+        function openAddProjectModal() {
+            document.getElementById('addProjectModal').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeAddProjectModal() {
+            document.getElementById('addProjectModal').classList.remove('active');
+            document.body.style.overflow = '';
+            setTimeout(() => resetProjectForm(), 300);
+        }
+
+        function resetProjectForm() {
+            projectImageFile = null;
+            selectedCategories = [];
+            currentSearchTerm = '';
+            isSaving = false;
+
+            document.getElementById('projectImageInput').value = '';
+            document.getElementById('projectImagePreview').src = '';
+            document.getElementById('projectImagePreview').classList.remove('active');
+            document.getElementById('uploadPlaceholder').style.display = 'flex';
+            document.getElementById('imageUploadArea').classList.remove('has-image');
+
+            document.getElementById('projectTitle').value = '';
+            document.getElementById('projectDescription').value = '';
+            document.getElementById('tagSearchInput').value = '';
+            document.getElementById('tagDropdown').classList.remove('active');
+            renderSelectedTags();
+
+            const btn = document.getElementById('saveProjectBtn');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-save" style="margin-right: 0.5rem;"></i>Save Project';
+        }
+
+        // FIXED: Single request with FormData to match controller expectation
+        async function saveProject() {
+            if (isSaving) return;
+
+            const title = document.getElementById('projectTitle').value.trim();
+            const description = document.getElementById('projectDescription').value.trim();
+
+            if (!title) {
+                alert('Please enter a project title');
+                document.getElementById('projectTitle').focus();
+                return;
+            }
+
+            if (!description) {
+                alert('Please enter a project description');
+                document.getElementById('projectDescription').focus();
+                return;
+            }
+
+            if (!projectImageFile) {
+                alert('Please upload a project image');
+                return;
+            }
+
+            isSaving = true;
+            const btn = document.getElementById('saveProjectBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span>Saving...';
+
+            try {
+                // FIXED: Use FormData to send file + data in one request
+                // This matches your AddProjectDto which expects IFormFile Image
+                const formData = new FormData();
+                formData.append('Name', title);
+                formData.append('Description', description);
+                formData.append('Image', projectImageFile);  // IFormFile property name must match!
+
+                // Append category IDs - ASP.NET model binder will handle List<int>
+                selectedCategories.forEach((cat, index) => {
+                    formData.append(`CategoryIds[${index}]`, cat.id);
+                });
+
+                const response = await fetch('@Url.Action("AddProject", "Project")', {
+                    method: 'POST',
+                    headers: {
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value
+                    },
+                    body: formData  // Don't set Content-Type, browser sets it with boundary
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(errorText || 'Failed to create project');
+                }
+
+                const projectId = await response.json();
+
+                // Add to gallery with the preview image (server will return actual URL)
+                addProjectToGallery(projectId, title, description, document.getElementById('projectImagePreview').src, selectedCategories);
+
+                closeAddProjectModal();
+                showNotification('Project added successfully!');
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Failed to save project: ' + error.message);
+                isSaving = false;
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-save" style="margin-right: 0.5rem;"></i>Save Project';
+            }
+        }
+
+        function addProjectToGallery(projectId, title, description, imageUrl, categories) {
+            const gallery = document.getElementById('portfolioGallery');
+            const emptyState = gallery.querySelector('.empty-state');
+            if (emptyState) emptyState.remove();
+
+            const newCard = document.createElement('div');
+            newCard.className = 'portfolio-card fade-in';
+            newCard.setAttribute('data-id', projectId);
+            newCard.style.animationDelay = '0s';
+
+            const tagsHtml = categories.slice(0, 3).map(cat =>
+                `<span class="tag">${escapeHtml(cat.name)}</span>`
+            ).join('') + (categories.length > 3 ? `<span class="tag">+${categories.length - 3}</span>` : '');
+
+            newCard.innerHTML = `
+                <button class="portfolio-delete" onclick="deleteProject(${projectId})" title="Delete project">
+                    <i class="fas fa-trash"></i>
+                </button>
+                <img src="${imageUrl}" class="portfolio-image" alt="${escapeHtml(title)}" onerror="this.src='https://via.placeholder.com/600x450/1e293b/64748b?text=No+Image'">
+                <div class="portfolio-info">
+                    <div class="portfolio-name">${escapeHtml(title)}</div>
+                    <div class="portfolio-desc">${escapeHtml(description)}</div>
+                    <div class="portfolio-tags">
+                        ${tagsHtml}
+                    </div>
+                </div>
+            `;
+
+            gallery.insertBefore(newCard, gallery.firstChild);
+        }
+
+        async function deleteProject(id) {
+            if (!confirm('Are you sure you want to delete this project?')) return;
+
+            const card = document.querySelector(`[data-id="${id}"]`);
+            if (!card) return;
+
+            card.style.transform = 'scale(0.8)';
+            card.style.opacity = '0';
+
+            try {
+                const response = await fetch('@Url.Action("DeleteProject", "Project")', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value
+                    },
+                    body: `id=${id}`
+                });
+
+                if (!response.ok) throw new Error('Failed to delete project');
+
+                setTimeout(() => {
+                    card.remove();
+                    const gallery = document.getElementById('portfolioGallery');
+                    if (gallery.children.length === 0) {
+                        gallery.innerHTML = `
+                            <div class="empty-state" style="grid-column: 1 / -1;">
+                                <i class="fas fa-folder-open"></i>
+                                <h3>No projects yet</h3>
+                                <p>Click "Add Project" to showcase your work</p>
+                            </div>
+                        `;
+                    }
+                }, 300);
+
+                showNotification('Project deleted');
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Failed to delete project. Please try again.');
+                card.style.transform = '';
+                card.style.opacity = '';
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showNotification(message) {
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                top: 100px;
+                right: 20px;
+                background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+                color: white;
+                padding: 1rem 1.5rem;
+                border-radius: 12px;
+                box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+                z-index: 3000;
+                animation: slideInRight 0.3s ease;
+                font-weight: 500;
+            `;
+            notification.innerHTML = `<i class="fas fa-check-circle" style="margin-right: 0.5rem;"></i>${message}`;
+            document.body.appendChild(notification);
+
+            setTimeout(() => {
+                notification.style.animation = 'slideOutRight 0.3s ease forwards';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeAddProjectModal();
+        });
+    </script>
+}
